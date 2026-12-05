@@ -19,7 +19,7 @@ export function Sidebar({ terlambat }: { terlambat?: number }) {
   return (
     <>
       <aside data-gelap className="hidden w-[248px] shrink-0 bg-ink md:block">
-        <nav aria-label={SHELL.menuUtama} className="sticky top-[88px] flex flex-col gap-6 p-4">
+        <nav aria-label={SHELL.menuUtama} className="sticky top-[62px] flex flex-col gap-6 p-4">
           {GRUP_MENU.map((g) => (
             <div key={g.pertanyaan}>
               <p className="mb-1 px-3 text-[13px] font-medium leading-[18px] text-on-dark-2">{g.pertanyaan}</p>

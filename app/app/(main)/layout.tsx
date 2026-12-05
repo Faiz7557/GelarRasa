@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { SHELL } from "@/lib/copy";
 import { getRingkasan } from "@/lib/data";
-import { DemoRibbon } from "@/components/ui/DemoRibbon";
 import { Header } from "@/components/shell/Header";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { Tour } from "@/components/tour/Tour";
@@ -19,7 +18,6 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         {SHELL.lewatiKonten}
       </a>
       <div className="sticky top-0 z-30">
-        <DemoRibbon />
         <Header persona={persona} />
       </div>
       <div className="flex">

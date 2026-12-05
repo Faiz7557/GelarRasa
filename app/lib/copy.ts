@@ -3,7 +3,6 @@
 export const TAGLINE = "Ingat tempatnya, basahi gambutnya, sebelum Agustus.";
 export const MEREK = "TABAT";
 
-export const PITA_DEMO = "Data lapangan, tugas, dan akses: demo fiktif. Riwayat jejak: MODIS–BIG 2015–2024.";
 
 // Pengecualian sah atas KATA_TERLARANG: kalimat bernegasi.
 export const LEGENDA_KALIMAT = "riwayat pengulangan, bukan peluang terbakar";

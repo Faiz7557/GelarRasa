@@ -49,7 +49,6 @@ test("2. tujuh halaman dan hero", async ({ page }) => {
     expect(res?.ok(), url).toBeTruthy();
     if (url.startsWith("/lapangan")) await expect(page.getByText(judul).first()).toBeVisible();
     else await expect(page.getByRole("heading", { level: 1, name: judul })).toBeVisible();
-    await expect(page.getByText(/demo fiktif/).first(), url).toBeVisible();
     await page.waitForLoadState("networkidle");
   }
   // hero: angka dari API

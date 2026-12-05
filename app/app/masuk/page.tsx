@@ -1,5 +1,4 @@
 import { Wordmark } from "@/components/shell/Wordmark";
-import { DemoRibbon } from "@/components/ui/DemoRibbon";
 import { Card } from "@/components/ui/Card";
 import { IndonesiaInset } from "@/components/map/IndonesiaInset";
 import { TAGLINE } from "@/lib/copy";
@@ -8,8 +7,7 @@ import { MasukForm } from "./MasukForm";
 export default async function Masuk() {
   return (
     <>
-      <DemoRibbon />
-      <main className="relative flex min-h-[calc(100vh-30px)] items-center overflow-hidden px-4 py-8">
+      <main className="relative flex min-h-screen items-center overflow-hidden px-4 py-8">
         <IndonesiaInset besar className="pointer-events-none absolute left-0 top-4 -ml-[100px] w-[600px] max-w-none opacity-60 sm:top-1/2 sm:-ml-[190px] sm:w-[1100px] sm:-translate-y-1/2" />
         <Card className="relative z-10 mx-auto w-full max-w-2xl p-6 sm:p-8">
           <Wordmark href="/" />
