@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { animate, motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { animate, motion, useInView, useReducedMotion } from "motion/react";
 import { ArrowRight, ClipboardCheck, Droplets, Eye, Map, Search, Users } from "lucide-react";
 import { Wordmark } from "@/components/shell/Wordmark";
-import { IndonesiaInset } from "@/components/map/IndonesiaInset";
+import { Diorama } from "@/components/landing/Diorama";
 import { DemoBadge } from "@/components/ui/DemoBadge";
 import { TAGLINE, hariMenujuTenggat } from "@/lib/copy";
 import { PERSONA_LIST } from "@/lib/people";
@@ -164,11 +164,6 @@ const H2 = "font-display text-[30px] font-bold leading-[1.1] tracking-[-0.02em] 
 export function Landing({ angka }: { angka: Angka }) {
   const hari = hariMenujuTenggat();
   const kata = TAGLINE.split(" ");
-  const diam = useReducedMotion();
-  const heroRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-  const petaY = useTransform(scrollYProgress, [0, 1], [0, diam ? 0 : 120]);
-  const petaO = useTransform(scrollYProgress, [0, 1], [0.75, 0.1]);
 
   const STAT = [
     { nilai: <Hitung ke={angka.aguOkt} desimal={1} akhiran="%" />, label: "luas terbakar jatuh di Agustus–Oktober (Kalsel + Kalteng, 2015–2024)" },
@@ -190,22 +185,8 @@ export function Landing({ angka }: { angka: Angka }) {
 
       <main>
         {/* HERO */}
-        <section ref={heroRef} className="relative mx-auto flex min-h-[calc(100svh-72px)] max-w-6xl flex-col justify-center px-5 pb-24 pt-8 sm:px-8">
-          <motion.div style={{ y: petaY, opacity: petaO }} className="pointer-events-none absolute inset-x-0 top-6 -z-10 flex justify-center text-ink" aria-hidden>
-            <IndonesiaInset besar className="w-[720px] max-w-none sm:w-[1100px]" />
-          </motion.div>
-          <div aria-hidden className="pointer-events-none absolute left-[62%] top-[34%] -z-10">
-            {[0, 1, 2].map((i) => (
-              <motion.span
-                key={i}
-                className="absolute block size-40 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-sorot/50"
-                initial={{ scale: 0.4, opacity: 0 }}
-                animate={diam ? { opacity: 0 } : { scale: [0.4, 2.6], opacity: [0.6, 0] }}
-                transition={{ duration: 4, repeat: Infinity, delay: i * 1.33, ease: "easeOut" }}
-              />
-            ))}
-          </div>
-
+        <section className="relative mx-auto grid min-h-[calc(100svh-72px)] max-w-6xl items-center gap-8 px-5 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10">
+          <div className="min-w-0">
           <motion.p
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -219,7 +200,7 @@ export function Landing({ angka }: { angka: Angka }) {
             {hari} hari menuju 1 Agustus <DemoBadge />
           </motion.p>
 
-          <h1 className="mt-5 max-w-[13ch] font-display text-[46px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-[78px]">
+          <h1 className="mt-5 max-w-[13ch] font-display text-[46px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-[68px] lg:text-[58px] xl:text-[66px]">
             {kata.map((k, i) => (
               <motion.span
                 key={i}
@@ -254,10 +235,9 @@ export function Landing({ angka }: { angka: Angka }) {
               <Map size={18} aria-hidden /> Lihat peta riwayat
             </Link>
           </motion.div>
+          </div>
 
-          <motion.div aria-hidden className="absolute bottom-6 left-1/2 hidden h-10 w-6 -translate-x-1/2 rounded-full border-2 border-ink/30 sm:block" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4 }}>
-            <motion.span className="mx-auto mt-1.5 block size-1.5 rounded-full bg-ink/50" animate={diam ? {} : { y: [0, 14, 0] }} transition={{ duration: 1.6, repeat: Infinity }} />
-          </motion.div>
+          <Diorama />
         </section>
 
         {/* ANGKA */}
