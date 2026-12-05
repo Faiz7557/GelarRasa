@@ -59,8 +59,10 @@ export function Header({ persona }: { persona: Persona }) {
   }
 
   return (
-    <header data-gelap className="border-b border-ground/15 bg-ink text-ground">
-      <div className="flex min-h-[57px] items-center gap-3 px-4 py-2 md:px-6">
+    <header className="relative rounded-[26px] text-ink">
+      {/* Kaca di lapisan terpisah: backdrop-filter pada <header> akan mengurung drawer `fixed` di bawah. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] bg-panel/65 shadow-[inset_0_0_0_0.75px_rgb(255_255_255/0.55),inset_0_1px_1px_rgb(255_255_255/0.85),0_12px_24px_-15px_rgb(44_35_24/0.5)] backdrop-blur-xl backdrop-saturate-150" />
+      <div className="relative flex min-h-[57px] items-center gap-3 px-4 py-2 md:px-5">
         <Wordmark />
         <div className="hidden sm:block">
           <CountdownBadge />
@@ -72,7 +74,7 @@ export function Header({ persona }: { persona: Persona }) {
             onClick={() => setSimHp((v) => !v)}
             className={cn(
               "hidden items-center gap-1.5 rounded-control border px-3 py-1.5 text-[13px] font-medium transition-colors lg:inline-flex",
-              simHp ? "border-sorot bg-sorot text-ink" : "border-ground/25 bg-ground/10 text-ground hover:bg-ground/20",
+              simHp ? "border-sorot bg-sorot text-ink" : "border-line-2 bg-panel/50 text-ink hover:bg-panel",
             )}
           >
             <Smartphone size={15} strokeWidth={1.75} aria-hidden />
@@ -81,7 +83,7 @@ export function Header({ persona }: { persona: Persona }) {
           <details ref={menu} className="relative text-ink">
             <summary
               aria-label={`${persona.nama} ${persona.peran}, ${SHELL.pilihPersona}`}
-              className="flex cursor-pointer list-none items-center gap-2 rounded-control border border-line-2 bg-panel px-2 py-1 marker:hidden [&::-webkit-details-marker]:hidden"
+              className="flex cursor-pointer list-none items-center gap-2 rounded-control border border-line-2 bg-panel/50 px-2 py-1 hover:bg-panel marker:hidden [&::-webkit-details-marker]:hidden"
             >
               <Avatar p={persona} />
               <span className="hidden text-left leading-[18px] md:block">
@@ -131,7 +133,7 @@ export function Header({ persona }: { persona: Persona }) {
         </div>
       </div>
       {pesan && (
-        <p role="status" className={cn("px-4 py-1.5 text-[13px] md:px-6", pesan.ok ? "bg-siap-soft text-siap-ink" : "bg-telat-soft text-telat-ink")}>
+        <p role="status" className={cn("relative mx-2 mb-2 rounded-control px-3 py-1.5 text-[13px]", pesan.ok ? "bg-siap-soft text-siap-ink" : "bg-telat-soft text-telat-ink")}>
           {pesan.teks}
         </p>
       )}

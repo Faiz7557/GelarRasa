@@ -1,63 +1,71 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { CalendarClock, Columns2, History, ListTodo, Map, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { CalendarClock, Columns2, Droplets, History, ListTodo, Map, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { GRUP_MENU, MENU_LAPANGAN, SHELL } from "@/lib/copy";
-import { Badge } from "@/components/ui/Badge";
+import LiquidGlassExpandableSidebar, { type GlassNavGroup } from "@/components/ui/liquid-glass-expandable-sidebar";
 
 const IKON: Record<string, LucideIcon> = { CalendarClock, Columns2, Map, ListTodo, History, ShieldCheck };
+
+/** Token TABAT untuk kaca sidebar; inset = navbar 69 (12 jarak + 57) + jarak atas 12 + bawah 16. */
+const KACA = {
+  "--gn-card": "var(--panel)",
+  "--gn-ink": "var(--ink)",
+  "--gn-line": "var(--line-2)",
+  "--gn-ring": "var(--ink)",
+  "--gn-sidebar-inset": "97px",
+} as CSSProperties;
 
 const aktif = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 
 /** Sidebar 248 px (desktop) dan bar bawah (≤ 768 px). `terlambat` = jumlah tugas terlambat (badge pada Tugas). */
 export function Sidebar({ terlambat }: { terlambat?: number }) {
   const path = usePathname();
+  const router = useRouter();
   const flat = GRUP_MENU.flatMap((g) => g.item);
+  // Status selalu berteks: jumlah terlambat ikut di label Tugas.
+  const grup: GlassNavGroup[] = [
+    ...GRUP_MENU.map((g) => ({
+      label: g.pertanyaan,
+      items: g.item.map((it) => {
+        const Ikon = IKON[it.ikon];
+        return {
+          id: it.kunci,
+          href: it.href,
+          label: it.kunci === "tugas" && terlambat ? `${it.label} · ${SHELL.badgeTerlambat(terlambat)}` : it.label,
+          icon: <Ikon />,
+          tour: it.kunci === "tugas" || it.kunci === "bukti" ? it.kunci : undefined,
+        };
+      }),
+    })),
+    { label: "", items: [{ id: "lapangan", href: MENU_LAPANGAN.href, label: MENU_LAPANGAN.label, detail: MENU_LAPANGAN.catatan, icon: <Smartphone /> }] },
+  ];
 
   return (
     <>
-      <aside data-gelap className="hidden w-[248px] shrink-0 bg-ink md:block">
-        <nav aria-label={SHELL.menuUtama} className="sticky top-[62px] flex flex-col gap-6 p-4">
-          {GRUP_MENU.map((g) => (
-            <div key={g.pertanyaan}>
-              <p className="mb-1 px-3 text-[13px] font-medium leading-[18px] text-on-dark-2">{g.pertanyaan}</p>
-              <ul className="flex flex-col gap-0.5">
-                {g.item.map((it) => {
-                  const Ikon = IKON[it.ikon];
-                  const on = aktif(path, it.href);
-                  return (
-                    <li key={it.href}>
-                      <Link
-                        href={it.href}
-                        aria-current={on ? "page" : undefined}
-                        data-tour={it.kunci === "tugas" || it.kunci === "bukti" ? it.kunci : undefined}
-                        className={cn("flex items-center gap-3 rounded-control px-3 py-2 text-[15px] font-medium", on ? "bg-sorot text-ink" : "text-ground hover:bg-ground/10")}
-                      >
-                        <Ikon size={20} strokeWidth={1.75} aria-hidden />
-                        <span className="flex-1">{it.label}</span>
-                        {it.kunci === "tugas" && !!terlambat && <Badge varian="telat">{SHELL.badgeTerlambat(terlambat)}</Badge>}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-          <div className="border-t border-ground/15 pt-4">
-            <Link href={MENU_LAPANGAN.href} className="flex items-center gap-3 rounded-control px-3 py-2 text-[15px] font-medium text-ground hover:bg-ground/10">
-              <Smartphone size={20} strokeWidth={1.75} aria-hidden />
-              <span>
-                {MENU_LAPANGAN.label}
-                <span className="block text-[13px] font-normal leading-[18px] text-on-dark-2">{MENU_LAPANGAN.catatan}</span>
-              </span>
-            </Link>
-          </div>
-        </nav>
+      <aside className="hidden shrink-0 md:block">
+        <div className="sticky top-[69px] pl-4 pt-3">
+          <LiquidGlassExpandableSidebar
+            groups={grup}
+            activeId={grup.flatMap((g) => g.items).find((it) => aktif(path, it.href))?.id}
+            brand={SHELL.menuUtama}
+            brandDetail="Telusuri sampai tuntas"
+            brandIcon={<Droplets />}
+            accent="var(--aksen)"
+            glass={{ distortion: 20 }}
+            onNavigate={(it, e) => {
+              e.preventDefault();
+              router.push(it.href);
+            }}
+            style={KACA}
+          />
+        </div>
       </aside>
 
-      <nav data-gelap aria-label={SHELL.menuUtama} className="fixed inset-x-0 bottom-0 z-30 flex border-t border-ground/15 bg-ink md:hidden">
+      <nav aria-label={SHELL.menuUtama} className="fixed inset-x-2 bottom-2 z-30 flex rounded-[22px] border border-white/60 bg-panel/75 shadow-[inset_0_1px_1px_rgb(255_255_255/0.85),0_12px_24px_-12px_rgb(44_35_24/0.4)] backdrop-blur-xl backdrop-saturate-150 md:hidden">
         {[...flat, { kunci: "lapangan", label: "Lapangan", href: MENU_LAPANGAN.href, ikon: "Smartphone" }].map((it) => {
           const Ikon = it.ikon === "Smartphone" ? Smartphone : IKON[it.ikon];
           const on = aktif(path, it.href);
@@ -67,7 +75,7 @@ export function Sidebar({ terlambat }: { terlambat?: number }) {
               href={it.href}
               aria-current={on ? "page" : undefined}
               data-tour={it.kunci === "tugas" || it.kunci === "bukti" ? it.kunci : undefined}
-              className={cn("flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium leading-[14px]", on ? "text-ground" : "text-on-dark-2")}
+              className={cn("flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium leading-[14px]", on ? "text-ink" : "text-ink-3")}
             >
               <span className={cn("rounded-full px-3 py-0.5", on && "bg-sorot text-ink")}>
                 <Ikon size={20} strokeWidth={1.75} aria-hidden />

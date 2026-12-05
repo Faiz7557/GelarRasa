@@ -4,12 +4,12 @@ export type ButtonVarian = "primer" | "aksen" | "sekunder" | "ghost";
 export type ButtonUkuran = "md" | "lg";
 
 const VARIAN: Record<ButtonVarian, string> = {
-  primer: "bg-aksen text-panel hover:brightness-95",
-  aksen: "bg-aksen text-panel hover:brightness-95",
-  sekunder: "border border-line-2 bg-panel text-ink hover:bg-panel-2",
-  ghost: "text-ink-2 hover:bg-ink/5",
+  primer: "bg-aksen text-panel shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_8px_16px_-10px_var(--aksen)] hover:brightness-105",
+  aksen: "bg-aksen text-panel shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_8px_16px_-10px_var(--aksen)] hover:brightness-105",
+  sekunder: "kaca text-ink hover:bg-panel",
+  ghost: "text-ink-2 hover:bg-panel/60 hover:text-ink",
 };
-const UKURAN: Record<ButtonUkuran, string> = { md: "h-10 px-4 text-[14px]", lg: "h-14 px-6 text-[16px]" };
+const UKURAN: Record<ButtonUkuran, string> = { md: "h-10 px-4 text-[14px]", lg: "h-14 px-6 text-[16px] font-semibold" };
 
 export function Button({
   varian = "sekunder",

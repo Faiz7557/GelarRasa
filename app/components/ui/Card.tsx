@@ -7,5 +7,5 @@ export function Card({ as: Tag = "section", padded = true, pita = false, classNa
 }
 
 export function CardTitle({ className, ...p }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("font-display text-[18px] font-semibold leading-6 text-ink", className)} {...p} />;
+  return <h2 className={cn("font-display text-[18px] font-semibold leading-6 tracking-[-0.01em] text-ink", className)} {...p} />;
 }

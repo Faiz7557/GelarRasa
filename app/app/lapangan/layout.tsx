@@ -10,7 +10,7 @@ export default async function LapanganLayout({ children }: { children: React.Rea
   const persona = await getSession();
   if (!persona) redirect("/masuk");
   return (
-    <div className="min-h-screen bg-ground">
+    <div className="min-h-screen">
       <div className="mx-auto w-full max-w-[480px] px-4 pb-24 pt-3">
         <header className="mb-4 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">

@@ -17,12 +17,12 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       <a href="#konten" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-control focus:bg-panel focus:px-3 focus:py-2">
         {SHELL.lewatiKonten}
       </a>
-      <div className="sticky top-0 z-30">
+      <div className="sticky top-0 z-30 px-4 pt-3">
         <Header persona={persona} />
       </div>
       <div className="flex">
         <Sidebar terlambat={terlambat} />
-        <main id="konten" className="min-w-0 flex-1 px-4 pb-24 pt-6 md:px-6 md:pb-12">
+        <main id="konten" className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-6 md:pb-12">
           <div className="mx-auto max-w-[1280px]">{children}</div>
         </main>
       </div>

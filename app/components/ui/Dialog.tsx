@@ -25,7 +25,7 @@ export function Dialog({ open, onClose, judul, children, className }: Props) {
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className={cn("m-auto w-[min(92vw,480px)] rounded-card border border-line bg-panel p-0 text-ink shadow-[0_8px_24px_rgb(0_0_0/0.08)] backdrop:bg-ink/40", className)}
+      className={cn("m-auto w-[min(92vw,480px)] rounded-card border border-white/60 bg-panel p-0 text-ink shadow-[inset_0_1px_1px_rgb(255_255_255/0.85),0_24px_48px_-16px_rgb(44_35_24/0.4)] backdrop:bg-ink/30 backdrop:backdrop-blur-sm", className)}
     >
       {open && (
         <div className="p-5">
