@@ -6,7 +6,6 @@ import { animate, motion, useInView, useReducedMotion } from "motion/react";
 import { ArrowRight, ClipboardCheck, Droplets, Eye, Map, Search, Users } from "lucide-react";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { Diorama } from "@/components/landing/Diorama";
-import { DemoBadge } from "@/components/ui/DemoBadge";
 import { TAGLINE, hariMenujuTenggat } from "@/lib/copy";
 import { PERSONA_LIST } from "@/lib/people";
 
@@ -187,20 +186,7 @@ export function Landing({ angka }: { angka: Angka }) {
         {/* HERO */}
         <section className="relative mx-auto grid min-h-[calc(100svh-72px)] max-w-6xl items-center gap-8 px-5 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10">
           <div className="min-w-0">
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: EASE }}
-            className="kaca inline-flex w-fit flex-wrap items-center gap-2 rounded-full px-3 py-1 text-[13px] font-medium text-ink-2"
-          >
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-aksen/70 motion-reduce:hidden" />
-              <span className="relative inline-flex size-2 rounded-full bg-aksen" />
-            </span>
-            {hari} hari menuju 1 Agustus <DemoBadge />
-          </motion.p>
-
-          <h1 className="mt-5 max-w-[13ch] font-display text-[46px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-[68px] lg:text-[58px] xl:text-[66px]">
+          <h1 className="max-w-[13ch] font-display text-[46px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-[68px] lg:text-[58px] xl:text-[66px]">
             {kata.map((k, i) => (
               <motion.span
                 key={i}
