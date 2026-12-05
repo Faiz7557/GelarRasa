@@ -21,10 +21,25 @@ function filterDariParams(sp: SP, kabIds: string[]): FilterPeta {
 
 export default async function Peta({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
+  const ymMap = new Map(
+    all<{ block_id: number; ym: number }>(
+      "select block_id, sum(case when pos_cells > 0 then (1 << (tahun - 2015)) else 0 end) as ym from block_years group by block_id",
+    ).map((r) => [r.block_id, r.ym]),
+  );
   type Baris = Omit<BlokPeta, "kab"> & { kab: string | null };
   const blok: BlokPeta[] = (getBlokList({ limit: 2000 }) as unknown as Baris[])
     .filter((b) => (KELAS_PETA as string[]).includes(b.kelas))
-    .map((b) => ({ block_id: b.block_id, kab: b.kab ?? "", kelas: b.kelas, tipe: b.tipe, hotspot: b.hotspot, last_year: b.last_year, full_obs_years: b.full_obs_years, status: b.status }));
+    .map((b) => ({
+      block_id: b.block_id,
+      kab: b.kab ?? "",
+      kelas: b.kelas,
+      tipe: b.tipe,
+      hotspot: b.hotspot,
+      last_year: b.last_year,
+      full_obs_years: b.full_obs_years,
+      status: b.status,
+      ym: ymMap.get(b.block_id) ?? 0,
+    }));
   const kabs = all<{ kab_id: string; nama: string }>("select kab_id, nama from kabupaten where fokus = 1 order by nama");
   const rencanaBlok = all<BlockLite>("select block_id, kab_id, kelas, tipe, hotspot, repeated_cells, last_year, gi_z from blocks where kelas != 'LAIN'");
   const sesi = await getSession();

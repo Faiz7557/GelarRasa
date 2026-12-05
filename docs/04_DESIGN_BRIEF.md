@@ -157,5 +157,7 @@ Simpan di `tabat-app/docs/screens/`, PNG 2× dan SVG bila memungkinkan:
 | `04_lapangan.png` | `/lapangan` | 390 × 844 |
 | `05_bukti.png` | `/bukti` langkah 3 | 1440 × 900 |
 | `06_simulasi.png` | `/peta` dengan laci simulasi | 1440 × 900 |
+| `10_banding.png` | `/banding` dua blok (50980 vs 49985) | 1440 × 900 |
+| `11_kartu_cetak.png` | `/cetak/blok/50980` kartu kerja ber-QR | 1440 × 900 |
 
 Dibuat dengan Playwright (`channel: 'msedge'`) setelah **Reset demo**, agar angka di poster stabil.

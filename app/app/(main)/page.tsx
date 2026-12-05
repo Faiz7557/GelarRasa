@@ -89,7 +89,7 @@ export default async function Kesiapan({ searchParams }: { searchParams: Promise
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <ElNinoToggle aktif={elNino} kab={kab} peta3d={false} />
-              {persona?.id === "koordinator" && <AiSummary elNino={elNino} />}
+              {persona?.id === "koordinator" && <AiSummary elNino={elNino} kab={kab} />}
             </div>
           </header>
 

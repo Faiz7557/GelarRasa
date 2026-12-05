@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { HelpCircle } from "lucide-react";
 import { LANGKAH } from "./steps";
 
 const KUNCI = "tabat:tur:selesai";
-const LEBAR = 340;
+const KUNCI_IDX = "tabat:tur:idx";
+const LEBAR = 360;
 
-/** Target pertama bertanda data-tour yang terlihat (sidebar desktop vs bar bawah mobile). */
 function cari(kunci: string): HTMLElement | null {
   const semua = document.querySelectorAll<HTMLElement>(`[data-tour="${kunci}"]`);
   for (const el of semua) {
@@ -18,63 +18,87 @@ function cari(kunci: string): HTMLElement | null {
   return null;
 }
 
-function tandai() {
+const simpanIdx = (i: number | null) => {
   try {
-    localStorage.setItem(KUNCI, "1");
+    if (i === null) sessionStorage.removeItem(KUNCI_IDX);
+    else sessionStorage.setItem(KUNCI_IDX, String(i));
   } catch {}
+};
+const bacaIdx = (): number | null => {
+  try {
+    const v = sessionStorage.getItem(KUNCI_IDX);
+    return v === null ? null : Number(v);
+  } catch {
+    return null;
+  }
+};
+
+function diRute(href: string): boolean {
+  const u = new URL(href, location.origin);
+  if (u.pathname !== location.pathname) return false;
+  const want = u.searchParams.get("nasional") === "1";
+  const have = new URLSearchParams(location.search).get("nasional") === "1";
+  return want === have;
 }
 
 export function Tour() {
   const path = usePathname();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const tanpaTur = sp.get("tur") === "0";
   const [idx, setIdx] = useState<number | null>(null);
-  const tanpaTur = useSearchParams().get("tur") === "0"; // tangkapan layar / Playwright
   const [rect, setRect] = useState<DOMRect | null>(null);
   const dlg = useRef<HTMLDivElement>(null);
   const tombolTur = useRef<HTMLButtonElement>(null);
 
-  // Tampil otomatis: hanya di "/", kunjungan pertama, bukan ?tur=0, storage harus bisa dibaca.
+  // Lanjutkan tur setelah pindah halaman, atau tampil otomatis di "/" pada kunjungan pertama.
   useEffect(() => {
-    if (path !== "/") return;
-    try {
-      if (new URLSearchParams(location.search).get("tur") === "0") return;
-      if (localStorage.getItem(KUNCI)) return;
-    } catch {
-      return;
+    if (tanpaTur) return;
+    let target = bacaIdx();
+    if (target === null && path === "/") {
+      try {
+        if (!localStorage.getItem(KUNCI)) target = 0;
+      } catch {}
     }
-    // Tunggu konten halaman (streaming) siap sebelum mulai; menyerah setelah ~6 dtk.
+    if (target === null || target >= LANGKAH.length) return;
+    const L = LANGKAH[target];
+    if (!diRute(L.href)) return;
     let n = 0;
     const t = setInterval(() => {
-      if (cari(LANGKAH[0].kunci)) {
+      if (cari(L.kunci)) {
         clearInterval(t);
-        setIdx(0);
-      } else if (++n > 20) clearInterval(t);
-    }, 300);
+        setIdx(target);
+      } else if (++n > 30) {
+        clearInterval(t);
+        setIdx(target);
+      }
+    }, 250);
     return () => clearInterval(t);
-  }, [path]);
+  }, [path, sp, tanpaTur]);
 
   const tutup = useCallback(() => {
-    tandai();
+    try {
+      localStorage.setItem(KUNCI, "1");
+    } catch {}
+    simpanIdx(null);
     setIdx(null);
     tombolTur.current?.focus();
   }, []);
 
-  // Cari langkah terdekat (searah) yang targetnya ada di layar ini; null bila habis.
-  const ke = useCallback((dari: number, arah: 1 | -1) => {
-    for (let i = dari; i >= 0 && i < LANGKAH.length; i += arah) if (cari(LANGKAH[i].kunci)) return i;
-    return null;
-  }, []);
-
-  const lanjut = () => {
-    if (idx === null) return;
-    const n = ke(idx + 1, 1);
-    if (n === null) tutup();
-    else setIdx(n);
-  };
-  const kembali = () => {
-    if (idx === null) return;
-    const n = ke(idx - 1, -1);
-    if (n !== null) setIdx(n);
-  };
+  const pergi = useCallback(
+    (i: number) => {
+      if (i < 0) return;
+      if (i >= LANGKAH.length) return tutup();
+      const L = LANGKAH[i];
+      simpanIdx(i);
+      if (diRute(L.href)) setIdx(i);
+      else {
+        setIdx(null);
+        router.push(L.href);
+      }
+    },
+    [router, tutup],
+  );
 
   const ukur = useCallback(() => {
     if (idx === null) return;
@@ -88,36 +112,28 @@ export function Tour() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
     const raf = requestAnimationFrame(ukur);
+    const t = setTimeout(ukur, 450);
     window.addEventListener("resize", ukur);
     window.addEventListener("scroll", ukur, true);
+    dlg.current?.focus();
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(t);
       window.removeEventListener("resize", ukur);
       window.removeEventListener("scroll", ukur, true);
     };
   }, [idx, ukur]);
 
   useEffect(() => {
-    if (idx !== null) dlg.current?.focus();
-  }, [idx]);
-
-  // Target langkah aktif tidak ada di layar ini: lompat ke yang ada (bila tak ada sama sekali, tampil di tengah).
-  useEffect(() => {
-    if (idx === null || cari(LANGKAH[idx].kunci)) return;
-    const n = ke(idx + 1, 1);
-    if (n === null) return;
-    const t = setTimeout(() => setIdx(n), 0);
-    return () => clearTimeout(t);
-  }, [idx, ke]);
-
-  useEffect(() => {
     if (idx === null) return;
     const h = (e: KeyboardEvent) => {
       if (e.key === "Escape") tutup();
+      if (e.key === "ArrowRight") pergi(idx + 1);
+      if (e.key === "ArrowLeft") pergi(idx - 1);
     };
     document.addEventListener("keydown", h);
     return () => document.removeEventListener("keydown", h);
-  }, [idx, tutup]);
+  }, [idx, tutup, pergi]);
 
   const vw = typeof window === "undefined" ? 1024 : window.innerWidth;
   const vh = typeof window === "undefined" ? 768 : window.innerHeight;
@@ -125,26 +141,26 @@ export function Tour() {
   if (vw < 640) gaya = { left: 8, right: 8, bottom: 72 };
   else if (rect) {
     const left = Math.min(Math.max(8, rect.left), vw - LEBAR - 8);
-    const bawah = rect.bottom + 12 + 190 < vh;
-    gaya = { left, width: LEBAR, top: bawah ? rect.bottom + 12 : Math.max(8, rect.top - 12 - 190) };
+    const bawah = rect.bottom + 12 + 220 < vh;
+    gaya = { left, width: LEBAR, top: bawah ? rect.bottom + 12 : Math.max(8, rect.top - 12 - 220) };
   } else gaya = { left: "50%", top: "50%", width: LEBAR, transform: "translate(-50%, -50%)" };
 
   const L = idx === null ? null : LANGKAH[idx];
-  const teks = L ? L.isi(cari(L.kunci)) : "";
+  const teks = L ? L.isi(typeof document === "undefined" ? null : cari(L.kunci)) : "";
 
   return (
     <>
       {!tanpaTur && (
-      <button
-        ref={tombolTur}
-        type="button"
-        aria-label="Mulai tur pengenalan"
-        onClick={() => setIdx(ke(0, 1) ?? 0)}
-        className="fixed bottom-20 right-4 z-30 md:left-6 md:right-auto flex h-11 items-center gap-1.5 rounded-full border border-line-2 bg-panel px-3 text-[14px] font-medium text-ink-2 shadow-sm hover:bg-panel-2 md:bottom-6"
-      >
-        <HelpCircle size={18} aria-hidden />
-        Tur
-      </button>
+        <button
+          ref={tombolTur}
+          type="button"
+          aria-label="Mulai tur cerita TABAT"
+          onClick={() => pergi(0)}
+          className="fixed bottom-20 right-4 z-30 flex h-11 items-center gap-1.5 rounded-full border border-line-2 bg-panel px-3 text-[14px] font-medium text-ink-2 shadow-sm hover:bg-panel-2 md:bottom-6 md:left-6 md:right-auto"
+        >
+          <HelpCircle size={18} aria-hidden />
+          Tur cerita
+        </button>
       )}
       {L && idx !== null && (
         <>
@@ -152,7 +168,7 @@ export function Tour() {
           {rect && (
             <div
               aria-hidden
-              className="pointer-events-none fixed z-40 rounded-control bg-panel/0 outline outline-2 outline-ink"
+              className="pointer-events-none fixed z-40 rounded-control outline outline-2 outline-offset-2 outline-sorot"
               style={{ left: rect.left - 4, top: rect.top - 4, width: rect.width + 8, height: rect.height + 8 }}
             />
           )}
@@ -165,24 +181,31 @@ export function Tour() {
             style={gaya}
             className="fixed z-50 max-w-[calc(100vw-16px)] rounded-card border border-line bg-panel p-4 shadow-[0_8px_24px_rgba(0,0,0,0.18)] outline-none"
           >
-            <p className="text-[13px] text-ink-3" aria-live="polite">
-              {idx + 1} dari {LANGKAH.length}
-            </p>
-            <h2 id="tur-judul" className="font-display text-[18px] font-semibold">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[12px] text-ink-3" aria-live="polite">
+                Langkah {idx + 1} dari {LANGKAH.length}
+              </p>
+              <div aria-hidden className="flex gap-1">
+                {LANGKAH.map((_, i) => (
+                  <span key={i} className={`h-1.5 w-4 rounded-full ${i <= idx ? "bg-aksen" : "bg-line-2"}`} />
+                ))}
+              </div>
+            </div>
+            <h2 id="tur-judul" className="mt-1 font-display text-[17px] font-semibold">
               {L.judul}
             </h2>
-            <p className="mt-1 text-[15px] text-ink-2">{teks}</p>
+            <p className="mt-1 text-[14px] leading-[21px] text-ink-2">{teks}</p>
             <div className="mt-4 flex items-center justify-between gap-2">
               <button type="button" onClick={tutup} className="h-10 rounded-control px-3 text-[14px] text-ink-2 hover:bg-ink/5">
                 Tutup
               </button>
               <div className="flex gap-2">
                 {idx > 0 && (
-                  <button type="button" onClick={kembali} className="h-10 rounded-control border border-line-2 px-4 text-[14px] font-medium hover:bg-panel-2">
+                  <button type="button" onClick={() => pergi(idx - 1)} className="h-10 rounded-control border border-line-2 px-4 text-[14px] font-medium hover:bg-panel-2">
                     Kembali
                   </button>
                 )}
-                <button type="button" onClick={lanjut} className="h-10 rounded-control bg-ink px-4 text-[14px] font-medium text-white hover:bg-ink-2">
+                <button type="button" onClick={() => pergi(idx + 1)} className="h-10 rounded-control bg-ink px-4 text-[14px] font-medium text-white hover:bg-ink-2">
                   {idx === LANGKAH.length - 1 ? "Selesai" : "Lanjut"}
                 </button>
               </div>

@@ -10,6 +10,7 @@ export type BlokPeta = {
   last_year: number;
   full_obs_years: number;
   status: StatusBlok;
+  ym?: number;
 };
 
 export type FilterPeta = {

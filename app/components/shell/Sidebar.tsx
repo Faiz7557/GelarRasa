@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarClock, History, ListTodo, Map, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { CalendarClock, Columns2, History, ListTodo, Map, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { GRUP_MENU, MENU_LAPANGAN, SHELL } from "@/lib/copy";
 import { Badge } from "@/components/ui/Badge";
 
-const IKON: Record<string, LucideIcon> = { CalendarClock, Map, ListTodo, History, ShieldCheck };
+const IKON: Record<string, LucideIcon> = { CalendarClock, Columns2, Map, ListTodo, History, ShieldCheck };
 
 const aktif = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 

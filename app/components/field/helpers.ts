@@ -22,6 +22,25 @@ export function jarakKm(a: [number, number], b: [number, number]): number {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
+/** Bearing kompas 0–360 derajat (0 = Utara, 90 = Timur) dari titik a [lon, lat] ke b [lon, lat]. */
+export function arahDerajat(a: [number, number], b: [number, number]): number {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const dLon = r(b[0] - a[0]);
+  const lat1 = r(a[1]);
+  const lat2 = r(b[1]);
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+const ARAH_8 = ["U", "TL", "T", "TG", "S", "BD", "B", "BL"] as const;
+export function kompasArah(deg: number): string {
+  return ARAH_8[Math.round(deg / 45) % 8];
+}
+
+/** Titik acuan Posko Desa Sebangau/Pulang Pisau (dipakai otomatis di demo laptop saat GPS perangkat mati). */
+export const POSKO_DEMO: [number, number] = [114.045, -3.165];
+
 /** Jenis kunjungan yang sah untuk tugas: periksa hanya saat disetujui; selainnya rawat. */
 export const jenisKunjungan = (t: TugasLap | null): "periksa" | "rawat" => (t && !(t.jenis === "periksa" && t.status === "disetujui") ? "rawat" : "periksa");
 
@@ -54,7 +73,20 @@ export async function muatTabat(blockId: number): Promise<TabatLap[] | null> {
     const r = await fetch(`/api/blok/${blockId}`);
     if (!r.ok) throw new Error();
     const t = ((await r.json()).data.tabat ?? []) as TabatLap[];
-    tulisJson(K_TABAT, { ...cache, [blockId]: t.map(({ tabat_id, bahan, kondisi_awal }) => ({ tabat_id, bahan, kondisi_awal })) });
+    tulisJson(
+      K_TABAT,
+      {
+        ...cache,
+        [blockId]: t.map(({ tabat_id, bahan, kondisi_awal, kondisi_terkini, lon, lat }) => ({
+          tabat_id,
+          bahan,
+          kondisi_awal,
+          kondisi_terkini: kondisi_terkini ?? kondisi_awal,
+          lon: lon ?? null,
+          lat: lat ?? null,
+        })),
+      },
+    );
     return t;
   } catch {
     return cache[blockId] ?? null;

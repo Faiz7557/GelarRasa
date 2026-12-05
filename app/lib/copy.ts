@@ -33,7 +33,13 @@ export type KunciRute = "kesiapan" | "peta" | "tugas" | "bukti" | "data";
 export type ItemMenu = { kunci: string; label: string; href: string; ikon: string };
 export const GRUP_MENU: readonly { pertanyaan: string; item: readonly ItemMenu[] }[] = [
   { pertanyaan: "Siap sebelum Agustus?", item: [{ kunci: "kesiapan", label: "Kesiapan", href: "/", ikon: "CalendarClock" }] },
-  { pertanyaan: "Di mana mulai?", item: [{ kunci: "peta", label: "Peta Riwayat", href: "/peta", ikon: "Map" }] },
+  {
+    pertanyaan: "Di mana mulai?",
+    item: [
+      { kunci: "peta", label: "Peta Riwayat", href: "/peta", ikon: "Map" },
+      { kunci: "banding", label: "Bandingkan", href: "/banding", ikon: "Columns2" },
+    ],
+  },
   { pertanyaan: "Apa yang harus dilakukan?", item: [{ kunci: "tugas", label: "Tugas", href: "/tugas", ikon: "ListTodo" }] },
   {
     pertanyaan: "Bisa dipercaya?",

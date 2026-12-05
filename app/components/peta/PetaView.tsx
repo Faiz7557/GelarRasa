@@ -18,6 +18,7 @@ import { BlockPopover } from "./BlockPopover";
 import { Filters } from "./Filters";
 import { NationalClusterPanel } from "./NationalClusterPanel";
 import { SimulationDrawer, useRencana } from "./SimulationDrawer";
+import { YearScrubber } from "./YearScrubber";
 import type { BlokPeta, FilterPeta } from "./types";
 
 const KOSONG: FilterPeta = { kelas: [], kab: "", kurang4: false, status: [] };
@@ -59,6 +60,8 @@ export function PetaView({
   const sp = useSearchParams();
   const [f, setF] = useState<FilterPeta>(awal);
   const [cari, setCari] = useState("");
+  const [tahunPilih, setTahunPilih] = useState<number[]>([]);
+  const [modeIrisan, setModeIrisan] = useState<"all" | "any">("all");
   const [sel, setSel] = useState<number | null>(null);
   const [sim, setSim] = useState(simAwal);
   const [d3, setD3] = useState(sp.get("tampil") === "3d");
@@ -101,28 +104,36 @@ export function PetaView({
 
   const hasil = useMemo(() => {
     const q = cari.trim().toLowerCase();
+    const maskPilih = tahunPilih.reduce((acc, y) => acc | (1 << (y - 2015)), 0);
+    const matchTahun = (b: BlokPeta) => {
+      if (maskPilih === 0) return true;
+      const ym = b.ym ?? 0;
+      return modeIrisan === "all" ? (ym & maskPilih) === maskPilih : (ym & maskPilih) !== 0;
+    };
     const matchCari = (b: BlokPeta) => !q || String(b.block_id).includes(q) || b.kab.toLowerCase().includes(q);
     if (sim) {
       return rencana.blocks
         .map((b) => blokById.get(b.block_id))
-        .filter((b): b is BlokPeta => !!b && matchCari(b));
+        .filter((b): b is BlokPeta => !!b && matchCari(b) && matchTahun(b));
     }
     const kabNama = kabs.find((k) => k.kab_id === f.kab)?.nama;
     return blok.filter(
       (b) =>
         matchCari(b) &&
+        matchTahun(b) &&
         (!f.kelas.length || f.kelas.includes(b.kelas)) &&
         (!kabNama || b.kab === kabNama) &&
         (!f.status.length || f.status.includes(b.status)) &&
         (!f.kurang4 || b.full_obs_years < 4),
     );
-  }, [blok, kabs, f, sim, rencana, blokById, cari]);
+  }, [blok, kabs, f, sim, rencana, blokById, cari, tahunPilih, modeIrisan]);
 
   const ids = useMemo(() => new Set(hasil.map((b) => b.block_id)), [hasil]);
   const filter = useMemo(() => ({ ids }), [ids]);
   const terpilih = useMemo(() => blok.find((b) => b.block_id === sel) ?? null, [blok, sel]);
   const reset = () => {
     setCari("");
+    setTahunPilih([]);
     ubah(KOSONG);
   };
 
@@ -180,6 +191,15 @@ export function PetaView({
             Prioritas Pengamatan &lt;4 Tahun
           </button>
         </div>
+      )}
+
+      {!nas && (
+        <YearScrubber
+          tahunPilih={tahunPilih}
+          modeIrisan={modeIrisan}
+          onChange={setTahunPilih}
+          onModeChange={setModeIrisan}
+        />
       )}
 
       {nas && <NationalClusterPanel profil={klasterNasional.profil} tigaWilayah={klasterNasional.tigaWilayah} onZoomIn={() => ubahNas(false)} />}

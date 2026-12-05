@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ClipboardPlus, Copy, Smartphone } from "lucide-react";
+import { ClipboardPlus, Columns2, Copy, Printer, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { AKSI, PESAN_GALAT } from "@/lib/copy";
 
@@ -73,6 +73,20 @@ export function BlockActions({ id, lat, lon, bisaBuat }: Props) {
         >
           <Smartphone aria-hidden className="h-4 w-4" />
           Buka di TABAT Lapangan
+        </Link>
+        <Link
+          href={`/cetak/blok/${id}`}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-control border border-line-2 bg-panel px-4 text-[14px] font-medium text-ink transition-colors hover:bg-panel-2"
+        >
+          <Printer aria-hidden className="h-4 w-4" />
+          Cetak Kartu Kerja (QR)
+        </Link>
+        <Link
+          href={`/banding?a=${id}`}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-control border border-line-2 bg-panel px-4 text-[14px] font-medium text-ink transition-colors hover:bg-panel-2"
+        >
+          <Columns2 aria-hidden className="h-4 w-4" />
+          Bandingkan dengan blok lain
         </Link>
         <Button onClick={koordinat}>
           <Copy aria-hidden className="h-4 w-4" />

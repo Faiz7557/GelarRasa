@@ -19,7 +19,7 @@ export function TaskCard({ t, peran, baseUrl, onAksi }: { t: TugasKartu; peran: 
   const jenisLabel = LABEL_JENIS[t.jenis] ?? t.jenis;
   const wa =
     peran === "koordinator" && t.status === "disetujui" && pemilik
-      ? buildWaLink(pemilik, { block_id: t.block_id, kab: t.kab, lat: t.lat, lon: t.lon, tenggat: t.tenggat, jenisLabel }, baseUrl)
+      ? buildWaLink(pemilik, { block_id: t.block_id, kab: t.kab, lat: t.lat, lon: t.lon, tenggat: t.tenggat, jenisLabel, pemangku: t.pemangku }, baseUrl)
       : null;
 
   return (

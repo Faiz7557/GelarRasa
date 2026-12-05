@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
 import { JUDUL_LAYAR } from "@/lib/copy";
 import { getMeta } from "@/lib/data";
-import type { Peran } from "@/lib/rules";
+import type { Peran, StatusTugas } from "@/lib/rules";
 import { StepperTABAT } from "@/components/ui/StepperTABAT";
 import { TaskBoard } from "@/components/tugas/TaskBoard";
 import { TaskFilters } from "@/components/tugas/TaskFilters";
@@ -27,6 +27,7 @@ export default async function Tugas({ searchParams }: { searchParams: SP }) {
   const pemilik = first(sp.pemilik);
   const kab = first(sp.kab);
   const urg = first(sp.urgensi);
+  const statusAwal = first(sp.status) as StatusTugas | undefined;
   const tampil = semua.filter(
     (t) => (!pemilik || t.pemilik === pemilik) && (!kab || t.kab_id === kab) && (urg !== "terlambat" || t.terlambat) && (urg !== "minggu_ini" || t.mingguIni),
   );
@@ -45,7 +46,7 @@ export default async function Tugas({ searchParams }: { searchParams: SP }) {
       <Suspense>
         <TaskFilters kabupaten={kabupaten} sayaId={persona?.id ?? ""} />
       </Suspense>
-      <TaskBoard tugas={tampil} peran={peran} baseUrl={`${proto}://${host}`} bukti={bukti} />
+      <TaskBoard tugas={tampil} peran={peran} baseUrl={`${proto}://${host}`} bukti={bukti} statusAwal={statusAwal} />
     </div>
   );
 }

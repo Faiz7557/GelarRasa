@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Camera, Check, Droplets, Minus, Plus, TriangleAlert } from "lucide-react";
+import { Camera, Check, Droplets, Minus, Navigation2, Plus, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import { LABEL_AKSES, LABEL_VEGETASI, VEGETASI } from "@/lib/copy";
 import { kompresFoto } from "@/lib/compress";
+import { fmtNum } from "@/lib/format";
 import { waterStatus } from "@/lib/rules";
 import type { Payload } from "@/lib/queue";
-import { jenisKunjungan, muatTabat } from "./helpers";
+import { POSKO_DEMO, arahDerajat, jarakKm, jenisKunjungan, kompasArah, muatTabat } from "./helpers";
 import type { TabatLap, TugasLap } from "./types";
 
 const KONDISI = [
@@ -61,6 +62,12 @@ export function FieldForm({
   const geser = (d: number) => setAir(String(Math.min(200, Math.max(0, (nilai ?? 40) + d))));
   const st = waterStatus(nilai);
   const tanpaTabat = kondisi === "tidak_ada";
+  const tbTerpilih = (tabatList ?? []).find((t) => t.tabat_id === tabatId) ?? (tabatList ?? [])[0] ?? null;
+  const targetLon = tbTerpilih?.lon ?? tugas?.lon ?? null;
+  const targetLat = tbTerpilih?.lat ?? tugas?.lat ?? null;
+  const asal = pos ?? POSKO_DEMO;
+  const wayKm = targetLon != null && targetLat != null ? jarakKm(asal, [targetLon, targetLat]) : null;
+  const wayDeg = targetLon != null && targetLat != null ? arahDerajat(asal, [targetLon, targetLat]) : null;
 
   async function pilihFoto(f: File | undefined) {
     if (!f) return;
@@ -107,6 +114,32 @@ export function FieldForm({
         <h2 className="font-display text-[22px] font-semibold">Blok {blockId}</h2>
         <p className="text-[14px] text-ink-2">{tugas ? `Tugas ${tugas.tugas_id}${tugas.kab ? ` · ${tugas.kab}` : ""}` : "Tanpa tugas terkait"}</p>
       </div>
+
+      {wayKm != null && wayDeg != null && targetLat != null && targetLon != null && (
+        <div className="flex items-center justify-between gap-3 rounded-card border border-line bg-panel p-3.5 text-[13px]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sorot/25 text-aksen">
+              <Navigation2 size={18} style={{ transform: `rotate(${Math.round(wayDeg)}deg)` }} aria-hidden />
+            </span>
+            <div>
+              <p className="font-semibold text-ink">
+                Arah {kompasArah(wayDeg)} ({Math.round(wayDeg)}&deg;) · {fmtNum(wayKm, 2)} km
+              </p>
+              <p className="font-mono text-[11px] text-ink-3">
+                Target {tbTerpilih ? tbTerpilih.tabat_id : "tengah blok"}: {targetLat.toFixed(4)}, {targetLon.toFixed(4)}
+              </p>
+            </div>
+          </div>
+          <a
+            href={`https://maps.google.com/?q=${targetLat.toFixed(5)},${targetLon.toFixed(5)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-control border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:bg-line"
+          >
+            Peta GPS
+          </a>
+        </div>
+      )}
 
       <fieldset>
         <legend className={label}>Jenis kunjungan</legend>

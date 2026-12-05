@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 type Hasil = { teks: string; sumber: "ai" | "template" };
 
 /** Ringkasan pimpinan dirampingkan menjadi modal on-demand + ekspor CSV agar tidak mendorong daftar Urus Ini Dulu ke bawah. */
-export function AiSummary({ elNino }: { elNino: boolean }) {
+export function AiSummary({ elNino, kab = null }: { elNino: boolean; kab?: string | null }) {
   const [buka, setBuka] = useState(false);
   const [hasil, setHasil] = useState<Hasil | null>(null);
   const [muat, setMuat] = useState(false);
@@ -55,11 +55,11 @@ export function AiSummary({ elNino }: { elNino: boolean }) {
           Ringkasan pimpinan
         </Button>
         <a
-          href="/api/ekspor.csv"
+          href={kab ? `/api/ekspor.csv?kab=${encodeURIComponent(kab)}` : "/api/ekspor.csv"}
           className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line-2 bg-panel px-3.5 py-2 text-[14px] font-medium text-ink hover:bg-panel-2"
         >
           <Download size={16} strokeWidth={1.75} aria-hidden />
-          Unduh CSV prioritas
+          {kab ? "Unduh CSV kabupaten ini" : "Unduh CSV prioritas"}
         </a>
       </div>
 
