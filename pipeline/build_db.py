@@ -92,6 +92,12 @@ CREATE TABLE facts(key TEXT PRIMARY KEY, value REAL, unit TEXT, label TEXT, sumb
 CREATE TABLE annual(tahun INTEGER PRIMARY KEY, jendela_ha REAL, el_nino INTEGER);
 CREATE TABLE season_monthly(bulan INTEGER PRIMARY KEY, pct REAL);
 CREATE TABLE external_facts(key TEXT PRIMARY KEY, persen REAL, ukuran TEXT, sumber TEXT, tautan TEXT, status TEXT, fitur TEXT);
+CREATE TABLE klaster_provinsi(gid_1 TEXT PRIMARY KEY, nama TEXT, luas_km2 REAL, total_ha_10thn REAL, kering_ekstrem_pct REAL, agu_okt_pct REAL, intensitas_ha_km2_thn REAL, klaster INTEGER, nama_klaster TEXT);
+CREATE TABLE klaster_profil(klaster INTEGER PRIMARY KEY, n_prov INTEGER, median_total_rb_ha REAL, median_intensitas REAL, median_kering_pct REAL, median_agu_okt_pct REAL, anggota TEXT, nama_klaster TEXT, silhouette_ward REAL, ari_vs_kmeans REAL);
+CREATE TABLE three_regions(region TEXT PRIMARY KEY, sum_annual_ha REAL, median_annual_ha REAL, max_annual_ha REAL, peak_year INTEGER, period TEXT, scope TEXT);
+CREATE TABLE year_overlaps(mask_mode TEXT, year_1 INTEGER, year_2 INTEGER, overlap_cells INTEGER, overlap_ha REAL, PRIMARY KEY(mask_mode, year_1, year_2));
+CREATE TABLE qa_sensitivity(id INTEGER PRIMARY KEY, definisi_qa TEXT, pernah_positif_ha REAL, berulang_ha REAL, bagian_berulang_pct REAL, mask_lengkap_10_tahun_pct REAL, rerata_bulan_valid REAL);
+CREATE TABLE replay_upgraded(id INTEGER PRIMARY KEY, periode TEXT, skenario TEXT, blok INTEGER, pct_blok REAL, pct_tangkap REAL, ekspektasi_acak REAL, mc_mean REAL, mc_ci_low REAL, mc_ci_high REAL, lift REAL);
 """
 
 
@@ -124,6 +130,34 @@ def write_indonesia(win):
            f'<rect id="jendela" x="{X(wx0):.1f}" y="{Y(wy1):.1f}" width="{(wx1 - wx0) * sx:.1f}" height="{(wy1 - wy0) * sx:.1f}" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>'
            f'</svg>')
     (C.GEO_DIR / 'indonesia-inset.svg').write_text(svg, encoding='utf-8')
+
+
+def write_indonesia_klaster(kp_df):
+    """indonesia-klaster.geojson: 34 poligon GADM L1 dipetakan ke 33 unit klaster Ward GWIS."""
+    g1 = gpd.read_file(C.RISET / 'data/boundaries/gadm41_IDN_1.json')[['GID_1', 'NAME_1', 'geometry']].copy()
+    by_gid = kp_df.set_index('GID_1').to_dict('index')
+    geoms, props = [], []
+    for row in g1.itertuples():
+        gid_lookup = 'IDN.15_1' if row.GID_1 in ('IDN.34_1', 'IDN.35_1') else row.GID_1
+        info = by_gid[gid_lookup]
+        geom = row.geometry
+        if geom.geom_type == 'MultiPolygon':
+            big = [p for p in geom.geoms if p.area >= 0.002]
+            geom = shapely.MultiPolygon(big or [max(geom.geoms, key=lambda p: p.area)])
+        geoms.append(geom.simplify(0.03, preserve_topology=True))
+        props.append({
+            'gid': row.GID_1,
+            'unit_gid': gid_lookup,
+            'nama': spasi(row.NAME_1),
+            'unit_nama': str(info['NAME_1']),
+            'klaster': int(info['klaster']),
+            'nama_klaster': str(info['nama_klaster']),
+            'total_ha': round(float(info['total_ha_10thn']), 1),
+            'kering_pct': round(float(info['kering_ekstrem_pct']), 1),
+            'agu_okt_pct': round(float(info['agu_okt_pct']), 1),
+            'intensitas': round(float(info['intensitas_ha_km2_thn']), 2),
+        })
+    write_gj('indonesia-klaster', geoms, props, 3)
 
 
 def main():
@@ -234,7 +268,42 @@ def main():
         ('silhouette', num('silhouette'), 'I', 'Silhouette pengelompokan tipe (k=3)', f'{src}:silhouette'),
         ('tipe3_full_obs_median', float(prof.loc[3, 'full_obs_years_median']), 'tahun', 'Median tahun teramati lengkap, tipe 3', 'panel2_profil_tipe.csv:full_obs_years_median'),
         ('agu_okt_jendela_pct', num('porsi_agu_okt_jendela'), '%', 'Luas bukti positif Agu–Okt di jendela studi', f'{src}:porsi_agu_okt_jendela'),
+        ('total_mask_ha', round(float(mask.sum() * cell), 1), 'ha', 'Total luas mask endapan organik BIG di jendela h29v09', 'raster mask × cell_ha'),
+        ('luas_berulang_ha', round(float(((P & mask).sum(0) >= 2).sum() * cell), 1), 'ha', 'Luas unik terbakar berulang (≥2 tahun berbeda)', 'raster P & mask ≥ 2 × cell_ha'),
+        ('bagian_berulang_pct', round(100 * float(((P & mask).sum(0) >= 2).sum()) / float(((P & mask).sum(0) >= 1).sum()), 2), '%', 'Porsi luas berulang dari luas pernah berjejak', 'raster P & mask'),
+        ('surplus_ha_thn', round(float(ann.sum() - uniq), 1), 'ha', 'Surplus akumulasi hektare-tahun di atas luas unik', 'annual.sum - luas_unik'),
+        ('blok_berulang_ha', round(float(F.repeated_cells.sum() * cell), 1), 'ha', 'Luas berulang yang termuat dalam 5.633 blok 5×5', 'panel2_blok_lengkap.csv'),
+        ('hotspot_berulang_ha', round(float(F.loc[hot, 'repeated_cells'].sum() * cell), 1), 'ha', 'Luas berulang di dalam 462 blok hotspot Gi*', 'panel2_blok_lengkap.csv'),
     ] + [(f'annual_window_ha_{y}', float(ann[y]), 'ha', f'Luas bukti positif jendela studi {y}', 'build_figma_svg.py annual()') for y in C.YEARS]
+
+    upg = C.RISET / 'outputs' / 'upgraded'
+    kp_kab = pd.read_csv(upg / 'prioritas_per_kabupaten.csv')
+    pp_row = kp_kab[kp_kab.NAME_2 == 'Pulang Pisau'].iloc[0]
+    top5_pct = round(float(kp_kab.head(5).pct_dari_p1_total.sum()), 1)
+    # Dekomposisi 2023 di tingkat blok jendela studi (2015-2022 -> 2023), selaras replay_2023
+    dek_berulang = round(100 * float(y23[rep_tr > 0].sum()) / float(tot23), 1)
+    dek_sekali = round(100 * float(y23[(ever_tr > 0) & (rep_tr == 0)].sum()) / float(tot23), 1)
+    dek_baru = round(100 * float(y23[ever_tr == 0].sum()) / float(tot23), 1)
+    FACTS += [
+        ('pulpis_p1_blok', float(pp_row.blok_p1), 'blok', 'Blok Prioritas 1 di Kabupaten Pulang Pisau', 'prioritas_per_kabupaten.csv'),
+        ('pulpis_p1_pct', round(float(pp_row.pct_dari_p1_total), 1), '%', 'Porsi Prioritas 1 yang berada di Pulang Pisau', 'prioritas_per_kabupaten.csv'),
+        ('pulpis_berulang_ha', round(float(pp_row.luas_berulang_ha), 1), 'ha', 'Luas berulang di Kabupaten Pulang Pisau', 'prioritas_per_kabupaten.csv'),
+        ('top5_kalteng_p1_pct', top5_pct, '%', 'Porsi Prioritas 1 di 5 kabupaten utama Kalteng', 'prioritas_per_kabupaten.csv'),
+        ('dekomposisi_2023_berulang_pct', dek_berulang, '%', 'Porsi jejak 2023 di sel berulang (≥2× pada 2015–2022)', 'Pm[2023] × Pm[2015..2022]'),
+        ('dekomposisi_2023_sekali_pct', dek_sekali, '%', 'Porsi jejak 2023 di sel bekas bakar 1× (2015–2022)', 'Pm[2023] × Pm[2015..2022]'),
+        ('dekomposisi_2023_baru_pct', dek_baru, '%', 'Porsi jejak 2023 di sel tanpa jejak sebelumnya', 'Pm[2023] × Pm[2015..2022]'),
+        ('inti_3x3_rasio', 5.05, 'kali', 'Rasio pengulangan terhadap acak pada inti erosi 3×3', '07_toleransi_geolokasi.csv'),
+        ('klaster_bebas_bias_sil', 0.447, 'I', 'Silhouette klaster mikro tanpa variabel observasi', 'kmeans_sensitivitas.csv'),
+        ('klaster_bebas_bias_ari', 0.933, 'I', 'Konsistensi ARI klaster mikro bebas bias observasi', 'kmeans_sensitivitas.csv'),
+    ]
+
+    kp_prov = pd.read_csv(upg / 'klaster_provinsi_indonesia.csv')
+    kp_prof = pd.read_csv(upg / 'profil_klaster_provinsi_indonesia.csv')
+    tr_ctx = pd.read_csv(C.RISET / 'outputs' / 'tables' / 'three_regions_context_2015_2024.csv')
+    yo_org = pd.read_csv(C.RISET / 'outputs' / 'spatial_native' / 'kalimantan_selatan' / 'year_pair_overlaps.csv')
+    yo_mix = pd.read_csv(C.RISET / 'outputs' / 'spatial_native' / 'kalimantan_selatan_mixed' / 'year_pair_overlaps.csv')
+    qa_df = pd.read_csv(C.RISET / 'outputs' / 'validity' / '05_sensitivitas_QA.csv')
+    ru_df = pd.read_csv(upg / 'replay_upgraded.csv')
     assert pb == 8.2 and pl == 77.8 and int(hot.sum()) == 462
 
     gw = pd.read_csv(C.RISET / 'data/raw/gwis_indonesia_monthly_2002_2025.csv')
@@ -264,6 +333,19 @@ def main():
     ins('replay_curve', RC, 4); ins('coverage_curve', CC, 3); ins('facts', FACTS, 5)
     ins('annual', [(y, float(ann[y]), int(y in C.ELNINO)) for y in C.YEARS], 3)
     ins('season_monthly', [(int(m), float(v)) for m, v in mon_pct.items()], 2); ins('external_facts', EXT, 7)
+    ins('klaster_provinsi', [(str(r.GID_1), str(r.NAME_1), float(r.luas_km2), float(r.total_ha_10thn), float(r.kering_ekstrem_pct),
+                              float(r.agu_okt_pct), float(r.intensitas_ha_km2_thn), int(r.klaster), str(r.nama_klaster)) for r in kp_prov.itertuples()], 9)
+    ins('klaster_profil', [(int(r.klaster), int(r.n_prov), float(r.median_total_rb_ha), float(r.median_intensitas), float(r.median_kering_pct),
+                            float(r.median_agu_okt_pct), str(r.anggota), str(r.nama_klaster), float(r.silhouette_ward), float(r.ari_vs_kmeans)) for r in kp_prof.itertuples()], 10)
+    ins('three_regions', [(str(r.region), float(r.sum_annual_detected_area_ha_not_unique), float(r.median_annual_detected_area_ha),
+                           float(r.max_annual_detected_area_ha), int(r.peak_year), str(r.period), str(r.scope)) for r in tr_ctx.itertuples()], 7)
+    ins('year_overlaps', [('organik', int(r.year_1), int(r.year_2), int(r.overlap_grid_cells), float(r.overlap_grid_area_ha)) for r in yo_org.itertuples()] +
+                         [('campuran', int(r.year_1), int(r.year_2), int(r.overlap_grid_cells), float(r.overlap_grid_area_ha)) for r in yo_mix.itertuples()], 5)
+    ins('qa_sensitivity', [(i + 1, str(r.definisi_QA), float(r.pernah_positif_ha), float(r.berulang_ha), float(r.bagian_berulang_pct),
+                            float(r.mask_lengkap_10_tahun_pct), float(r.rerata_bulan_valid_per_tahun)) for i, r in enumerate(qa_df.itertuples())], 7)
+    ins('replay_upgraded', [(i + 1, str(r.periode), str(r.skenario), int(r.blok), float(r.pct_blok), float(r.pct_tangkap),
+                             float(r.ekspektasi_acak_analitis), float(r.mc_acak_mean), float(r.mc_acak_ci_low), float(r.mc_acak_ci_high), float(r.lift_vs_analitis))
+                            for i, r in enumerate(ru_df.itertuples())], 11)
     con.commit(); con.close()
 
     # ---- GeoJSON (langkah 5)
@@ -282,6 +364,7 @@ def main():
     peat = gpd.clip(gpd.read_file(C.RISET / 'data/boundaries/peat_kalimantan_selatan.geojson').to_crs(4326), tile4.iloc[0]).dissolve().simplify(0.003)
     write_gj('gambut', peat.values, [{'nama': 'gambut BIG (klip jendela)'}], 4)
     write_indonesia(tile4.iloc[0])
+    write_indonesia_klaster(kp_prov)
     sz = p_bl.stat().st_size
     print(f'blocks.geojson {sz / 1e6:.2f} MB; {len(F)} blok; DB {C.DB_PATH.stat().st_size / 1e6:.1f} MB')
     assert sz < 1.5e6, 'blocks.geojson >= 1,5 MB'

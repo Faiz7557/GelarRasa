@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Camera, Check, Droplets, Minus, Plus, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
-import { LABEL_AKSES } from "@/lib/copy";
+import { LABEL_AKSES, LABEL_VEGETASI, VEGETASI } from "@/lib/copy";
 import { kompresFoto } from "@/lib/compress";
 import { waterStatus } from "@/lib/rules";
 import type { Payload } from "@/lib/queue";
@@ -44,6 +44,7 @@ export function FieldForm({
   const [tabatId, setTabatId] = useState<string | null>(null);
   const [kondisi, setKondisi] = useState<string | null>(null);
   const [akses, setAkses] = useState<string | null>(null);
+  const [vegetasi, setVegetasi] = useState<string | null>(null);
   const [foto, setFoto] = useState<string | null>(null);
   const [fotoGalat, setFotoGalat] = useState(false);
   const [proses, setProses] = useState(false);
@@ -83,6 +84,7 @@ export function FieldForm({
       tabat_id: tanpaTabat ? null : tabatId,
       kondisi_tabat: kondisi,
       akses_aktual: akses,
+      vegetasi,
       foto,
       catatan: catatan.trim() || null,
       tugas_id: tugas?.tugas_id ?? null,
@@ -205,6 +207,17 @@ export function FieldForm({
           {AKSES.map((a) => (
             <button key={a} type="button" aria-pressed={akses === a} onClick={() => setAkses(a)} className={pil(akses === a)}>
               {LABEL_AKSES[a]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className={label}>Tutupan vegetasi permukaan</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {VEGETASI.map((v) => (
+            <button key={v} type="button" aria-pressed={vegetasi === v} onClick={() => setVegetasi(v)} className={pil(vegetasi === v)}>
+              {LABEL_VEGETASI[v]}
             </button>
           ))}
         </div>

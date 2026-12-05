@@ -2,11 +2,13 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, RotateCcw, Smartphone, Users } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { AKSI, SHELL } from "@/lib/copy";
 import { PERSONA_LIST, type Persona, type PersonaId } from "@/lib/people";
 import { Wordmark } from "./Wordmark";
+import { FieldSimulatorDrawer } from "./FieldSimulatorDrawer";
 import { CountdownBadge } from "@/components/ui/CountdownBadge";
 import { Button } from "@/components/ui/Button";
 
@@ -23,6 +25,7 @@ export function Header({ persona }: { persona: Persona }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null);
   const [sibuk, setSibuk] = useState(false);
+  const [simHp, setSimHp] = useState(false);
 
   async function post(url: string, body?: unknown) {
     return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -63,6 +66,18 @@ export function Header({ persona }: { persona: Persona }) {
           <CountdownBadge />
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={simHp}
+            onClick={() => setSimHp((v) => !v)}
+            className={cn(
+              "hidden items-center gap-1.5 rounded-control border px-3 py-1.5 text-[13px] font-medium transition-colors lg:inline-flex",
+              simHp ? "border-sorot bg-sorot text-ink" : "border-ground/25 bg-ground/10 text-ground hover:bg-ground/20",
+            )}
+          >
+            <Smartphone size={15} strokeWidth={1.75} aria-hidden />
+            Simulator HP
+          </button>
           <details ref={menu} className="relative text-ink">
             <summary
               aria-label={`${persona.nama} ${persona.peran}, ${SHELL.pilihPersona}`}
@@ -93,6 +108,18 @@ export function Header({ persona }: { persona: Persona }) {
                   </button>
                 </li>
               ))}
+              <li className="mt-1 border-t border-line pt-1">
+                <Link
+                  href="/masuk?pilih=1"
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false;
+                  }}
+                  className="flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-[13px] font-medium text-ink-2 hover:bg-ink/5 hover:text-ink"
+                >
+                  <Users size={15} aria-hidden />
+                  Lihat sinergi 4 stakeholder
+                </Link>
+              </li>
             </ul>
           </details>
           {persona.id === "koordinator" && (
@@ -108,6 +135,7 @@ export function Header({ persona }: { persona: Persona }) {
           {pesan.teks}
         </p>
       )}
+      <FieldSimulatorDrawer open={simHp} onClose={() => setSimHp(false)} />
     </header>
   );
 }

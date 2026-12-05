@@ -104,6 +104,9 @@ export function FieldApp({ persona, blokAwal }: { persona: string; blokAwal: num
       if ((await kirimAntre()) > 0) {
         info("Kunjungan terkirim.");
         void muat();
+        try {
+          window.parent?.postMessage("tabat:sync", "*");
+        } catch {}
       }
     };
     void kirim();
@@ -127,6 +130,9 @@ export function FieldApp({ persona, blokAwal }: { persona: string; blokAwal: num
         if (n) {
           info("Kunjungan terkirim.");
           void muat();
+          try {
+            window.parent?.postMessage("tabat:sync", "*");
+          } catch {}
         }
       });
   }

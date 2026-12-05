@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  kelasOf, compareBlocks, deadlineFor, isReady, readiness, waterStatus,
+  kelasOf, compareBlocks, deadlineFor, isReady, hydroStage, readiness, waterStatus,
   capacityPlan, urgency, daysBetween, canTransition,
   type BlockLite, type Visit, type Task,
 } from './rules';
@@ -42,12 +42,20 @@ const ten = deadlineFor('jalan');
 const okV: Visit = { block_id: 1, tanggal: '2027-06-10', muka_air_cm: 30, kondisi_tabat: 'baik', jenis: 'periksa', foto: 'x' };
 const okT: Task = { block_id: 1, jenis: 'periksa', status: 'terbukti', tenggat: ten };
 
-test('isReady 4 kasus', () => {
+test('isReady & hydroStage hidrologi TMAT 40 cm', () => {
   assert.equal(isReady({ block_id: 1, tenggat: ten }, [okV], [okT]), true);
   assert.equal(isReady({ block_id: 1, tenggat: ten }, [{ ...okV, muka_air_cm: null }], [okT]), false);
   assert.equal(isReady({ block_id: 1, tenggat: ten }, [okV], [{ ...okT, status: 'diperiksa' }]), false);
   assert.equal(isReady({ block_id: 1, tenggat: ten }, [{ ...okV, tanggal: '2027-07-19' }], [okT]), false);
   assert.equal(isReady({ block_id: 1, tenggat: ten }, [{ ...okV, tanggal: '2027-07-18' }], [okT]), true); // tepat tenggat
+  // Kering (>40 cm) atau tabat rusak tidak boleh dianggap siap walau tugas terbukti
+  assert.equal(isReady({ block_id: 1, tenggat: ten }, [{ ...okV, muka_air_cm: 62 }], [okT]), false);
+  assert.equal(isReady({ block_id: 1, tenggat: ten }, [{ ...okV, kondisi_tabat: 'rusak' }], [okT]), false);
+  assert.equal(hydroStage({ block_id: 1, tenggat: ten }, [{ ...okV, muka_air_cm: 62 }], [{ ...okT, status: 'diperiksa' }]), 'intervensi');
+  // Sebelum -> Sesudah: kunjungan rawat berikutnya memulihkan TMAT <= 40 cm & tabat baik
+  const vAwal: Visit = { block_id: 1, tanggal: '2027-04-10', muka_air_cm: 68, kondisi_tabat: 'rusak', jenis: 'periksa' };
+  const vRawat: Visit = { block_id: 1, tanggal: '2027-05-15', muka_air_cm: 26, kondisi_tabat: 'baik', jenis: 'rawat' };
+  assert.equal(isReady({ block_id: 1, tenggat: ten }, [vAwal, vRawat], [okT]), true);
 });
 
 test('readiness dengan/tanpa El Nino', () => {
@@ -79,6 +87,13 @@ test('capacityPlan urutan, interpolasi, kecepatan', () => {
   assert.equal(capacityPlan(bs, 1, { coverageCurve: curve }).pctLuasBerulang, 20); // clamp bawah
   assert.equal(capacityPlan(bs, 99, { coverageCurve: curve }).pctLuasBerulang, 40); // clamp atas
   assert.equal(capacityPlan(bs, 99, { elNino: true, coverageCurve: curve }).blocks.length, 4); // LAIN tak masuk
+  const perKab = capacityPlan(
+    [blk(10, { kab_id: 'K1', repeated_cells: 6 }), blk(11, { kab_id: 'K1', repeated_cells: 4 }), blk(12, { kab_id: 'K2', repeated_cells: 20 })],
+    1,
+    { kabId: 'K1' },
+  );
+  assert.deepEqual(perKab.blocks.map((b) => b.block_id), [10]);
+  assert.equal(perKab.pctLuasBerulang, 60);
 
   const big = Array.from({ length: 1841 }, (_, i) => blk(i, { kelas: (['P1', 'P2', 'CEK', 'PANTAU'] as const)[i % 4], repeated_cells: i % 37 }));
   const t0 = performance.now();

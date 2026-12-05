@@ -7,21 +7,26 @@ import {
   compareBlocks,
   daysBetween,
   deadlineFor,
+  hydroStage,
+  isHydroSafe,
   isReady,
+  isTabatSafe,
+  latestCompleteVisit,
   readiness,
   urgency,
   waterStatus,
   type Akses,
   type BlockLite,
   type Kelas,
+  type TahapBlok,
   type Task,
   type Urgensi,
   type Visit,
 } from './rules';
 
-export type StatusBlok = 'belum' | 'sedang' | 'siap';
+export type StatusBlok = TahapBlok;
 export const KELAS_LIST: Kelas[] = ['P1', 'P2', 'CEK', 'PANTAU', 'LAIN'];
-const STATUS_LIST: StatusBlok[] = ['belum', 'sedang', 'siap'];
+const STATUS_LIST: StatusBlok[] = ['belum', 'sedang', 'intervensi', 'siap'];
 
 const AKTIF = new Set(['usulan', 'disetujui', 'diperiksa', 'dirawat']);
 const SELESAI = new Set(['terbukti', 'ditolak']);
@@ -46,6 +51,11 @@ interface KunjRow {
   kondisi_tabat: string | null;
   tabat_id: string | null;
   foto: string | null;
+  lon?: number | null;
+  lat?: number | null;
+  vegetasi?: string | null;
+  catatan?: string | null;
+  oleh?: string | null;
 }
 
 export function getMeta() {
@@ -80,7 +90,7 @@ function readOps() {
   };
 }
 
-/** Status per blok: siap / sedang (tugas aktif atau kunjungan) / belum (default, tidak tercatat). */
+/** Status per blok: siap / intervensi (TMAT > 40 cm atau sekat rusak) / sedang / belum. */
 function statusMap(asOf: string): Map<number, StatusBlok> {
   const { tugas, kunj } = readOps();
   const akses = aksesMap();
@@ -89,8 +99,8 @@ function statusMap(asOf: string): Map<number, StatusBlok> {
   for (const id of ids) {
     const ts = tugas.filter((t) => t.block_id === id);
     const ks = kunj.filter((k) => k.block_id === id);
-    if (isReady({ block_id: id, tenggat: deadlineFor(akses[id]) }, ks as unknown as Visit[], ts as unknown as Task[], asOf)) out.set(id, 'siap');
-    else if (ks.length > 0 || ts.some((t) => AKTIF.has(t.status))) out.set(id, 'sedang');
+    const st = hydroStage({ block_id: id, tenggat: deadlineFor(akses[id]) }, ks as unknown as Visit[], ts as unknown as Task[], asOf);
+    if (st !== 'belum') out.set(id, st);
   }
   return out;
 }
@@ -98,8 +108,16 @@ function statusMap(asOf: string): Map<number, StatusBlok> {
 function alasanRingkas(tahun: number, lastYear: number, ks: KunjRow[], tenggat: string): string {
   const riwayat = `berulang ${tahun} tahun, terakhir ${lastYear || '-'}`;
   if (ks.length === 0) return `${riwayat}, belum diperiksa`;
-  const lengkap = ks.some((k) => k.muka_air_cm != null && k.kondisi_tabat != null && k.tanggal.slice(0, 10) <= tenggat);
-  return `${riwayat}, ${lengkap ? 'menunggu pembuktian' : 'pemeriksaan belum lengkap'}`;
+  const akhir = [...ks].sort((a, b) => b.tanggal.slice(0, 10).localeCompare(a.tanggal.slice(0, 10)))[0];
+  if (akhir.muka_air_cm != null && akhir.muka_air_cm > AMBANG_AIR_CM) {
+    const tb = akhir.kondisi_tabat && !isTabatSafe(akhir.kondisi_tabat) ? ` · tabat ${akhir.kondisi_tabat}` : '';
+    return `${riwayat}, TMAT ${akhir.muka_air_cm} cm (>40 cm)${tb}`;
+  }
+  if (akhir.kondisi_tabat && !isTabatSafe(akhir.kondisi_tabat)) {
+    return `${riwayat}, tabat ${akhir.kondisi_tabat} (perlu dirawat)`;
+  }
+  const lengkap = latestCompleteVisit(ks[0].block_id, ks as unknown as Visit[], tenggat);
+  return `${riwayat}, ${isHydroSafe(lengkap) ? 'aman <=40 cm, menunggu verifikasi bukti' : 'pemeriksaan belum lengkap'}`;
 }
 
 export function getRingkasan({ elNino = false, kab }: { elNino?: boolean; kab?: string | null } = {}) {
@@ -119,13 +137,24 @@ export function getRingkasan({ elNino = false, kab }: { elNino?: boolean; kab?: 
   const kesiapan = readiness(wajib, visits, tasks, opts);
 
   const kunjDi = (id: number) => kunjAll.filter((k) => k.block_id === id);
-  const rincian = { diperiksa: 0, air_diukur: 0, tabat_tercatat: 0, terbukti: 0 };
+  const rincian = { diperiksa: 0, air_aman: 0, perlu_intervensi: 0, terbukti: 0, air_diukur: 0, tabat_tercatat: 0 };
   for (const b of wajib) {
     const ks = kunjDi(b.block_id);
     if (ks.length) rincian.diperiksa++;
     if (ks.some((k) => k.muka_air_cm != null)) rincian.air_diukur++;
     if (ks.some((k) => k.kondisi_tabat != null)) rincian.tabat_tercatat++;
-    if (tugasAll.some((t) => t.block_id === b.block_id && t.jenis === 'periksa' && t.status === 'terbukti')) rincian.terbukti++;
+    const akhir = [...ks].sort((a, x) => x.tanggal.slice(0, 10).localeCompare(a.tanggal.slice(0, 10)))[0];
+    if (akhir && isHydroSafe(akhir)) rincian.air_aman++;
+    else if (
+      akhir &&
+      ((akhir.muka_air_cm != null && akhir.muka_air_cm > AMBANG_AIR_CM) ||
+        (akhir.kondisi_tabat != null && !isTabatSafe(akhir.kondisi_tabat)))
+    ) {
+      rincian.perlu_intervensi++;
+    }
+    if (isReady({ block_id: b.block_id, tenggat: deadlineFor(akses[b.block_id]) }, ks as unknown as Visit[], tugasAll as unknown as Task[], asOf)) {
+      rincian.terbukti++;
+    }
   }
 
   // Per kabupaten: selalu semua kabupaten (filter kab hanya menyaring kesiapan & urus_dulu).
@@ -234,12 +263,21 @@ export function getBlok(id: number) {
   const years = all<{ tahun: number; pos_cells: number; obs_full_cells: number }>('select tahun, pos_cells, obs_full_cells from block_years where block_id = ? order by tahun', id);
   const kab = one<Record<string, unknown>>('select * from kabupaten where kab_id = ?', block.kab_id) ?? null;
   const akses = one<{ akses: Akses }>('select akses from seed_akses where block_id = ?', id)?.akses ?? null;
-  const tabat = all('select * from seed_tabat where block_id = ?', id);
+  const konteks = one<{ kawasan: string; pemangku: string; vegetasi: string; kebutuhan: string; cek_ulang: string | null }>(
+    'select kawasan, pemangku, vegetasi, kebutuhan, cek_ulang from seed_konteks_blok where block_id = ?',
+    id,
+  ) ?? null;
+  const tabatRaw = all<{ tabat_id: string; block_id: number; lon: number; lat: number; bahan: string; kondisi_awal: string }>('select * from seed_tabat where block_id = ?', id);
   const tugas = o.prepare('SELECT * FROM tugas WHERE block_id = ? ORDER BY tenggat, tugas_id').all(id) as TugasRow[];
   const kRows = o
     .prepare('SELECT * FROM kunjungan WHERE block_id = ? ORDER BY tanggal DESC, created_at DESC, kunjungan_id DESC')
     .all(id) as KunjRow[];
-  const kunjungan = kRows.map(({ foto, ...rest }, i) => ({ ...rest, has_foto: !!foto, ...(i === 0 && foto ? { foto } : {}) }));
+  // Sinkronkan kondisi tabat terkini dari kunjungan terakhir yang mencatat tabat_id (atau blok bertabat tunggal)
+  const tabat = tabatRaw.map((tb) => {
+    const kMatch = kRows.find((k) => k.kondisi_tabat && k.kondisi_tabat !== 'tidak_ada' && (k.tabat_id === tb.tabat_id || (!k.tabat_id && tabatRaw.length === 1)));
+    return { ...tb, kondisi_terkini: kMatch?.kondisi_tabat ?? tb.kondisi_awal };
+  });
+  const kunjungan = kRows.map(({ foto, ...rest }, i) => ({ ...rest, has_foto: !!foto, ...((i === 0 || i === kRows.length - 1) && foto ? { foto } : {}) }));
   const refs = [...tugas.map((t) => t.tugas_id), ...kRows.map((k) => k.kunjungan_id)];
   const aktivitas = refs.length
     ? (o.prepare(`SELECT * FROM aktivitas WHERE ref IN (${refs.map(() => '?').join(',')}) ORDER BY waktu DESC, id DESC LIMIT 100`).all(...refs) as unknown[])
@@ -290,5 +328,5 @@ export function getBlok(id: number) {
     tenggat: `Batas aman periksa ${fmtTanggal(tenggat)} (${akses ? `akses ${akses}` : 'akses belum dicatat'}).`,
   };
 
-  return { block, years, kab, akses, tabat, kunjungan, tugas, aktivitas, urgensi, tenggat, status_air, siap, jawaban };
+  return { block, years, kab, akses, konteks, tabat, kunjungan, tugas, aktivitas, urgensi, tenggat, status_air, siap, jawaban };
 }

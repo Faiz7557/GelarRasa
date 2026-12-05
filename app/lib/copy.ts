@@ -38,8 +38,7 @@ export const GRUP_MENU: readonly { pertanyaan: string; item: readonly ItemMenu[]
   {
     pertanyaan: "Bisa dipercaya?",
     item: [
-      { kunci: "bukti", label: "Putar Ulang 2023", href: "/bukti", ikon: "History" },
-      { kunci: "data", label: "Cek Data", href: "/data", ikon: "ShieldCheck" },
+      { kunci: "bukti", label: "Bukti & Ketahanan Data", href: "/bukti", ikon: "ShieldCheck" },
     ],
   },
 ];
@@ -50,8 +49,8 @@ export const JUDUL_LAYAR: Record<KunciRute | "blok" | "lapangan", string> = {
   kesiapan: "Kesiapan",
   peta: "Peta Riwayat",
   tugas: "Tugas",
-  bukti: "Putar Ulang 2023",
-  data: "Cek Data",
+  bukti: "Bukti & Ketahanan Data",
+  data: "Bukti & Ketahanan Data",
   blok: "Kartu Lokasi",
   lapangan: "TABAT Lapangan",
 };
@@ -158,4 +157,21 @@ export const LABEL_AKSES: Record<Akses, string> = {
   sungai: "Lewat sungai",
   sulit: "Akses sulit",
   tidak_bisa: "Tidak bisa dijangkau",
+};
+
+export const KAWASAN = ["hutan_kph", "apl_desa", "sekitar_konsesi"] as const;
+export type Kawasan = (typeof KAWASAN)[number];
+export const LABEL_KAWASAN: Record<Kawasan, string> = {
+  hutan_kph: "Kawasan Hutan (KPH)",
+  apl_desa: "Lahan Desa / APL",
+  sekitar_konsesi: "Sekitar / Dalam Konsesi",
+};
+
+export const VEGETASI = ["semak_pakis", "belukar", "kebun", "hutan_sekunder"] as const;
+export type Vegetasi = (typeof VEGETASI)[number];
+export const LABEL_VEGETASI: Record<Vegetasi, string> = {
+  semak_pakis: "Semak & pakis kering",
+  belukar: "Belukar rawa",
+  kebun: "Kebun campuran",
+  hutan_sekunder: "Hutan sekunder",
 };

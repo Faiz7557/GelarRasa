@@ -1,66 +1,95 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Box, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Globe2, X } from "lucide-react";
 import KabupatenMap from "@/components/map/KabupatenMap";
 import type { KabStat } from "@/components/map/style";
+import { cn } from "@/lib/cn";
 import { fmtNum, fmtPct } from "@/lib/format";
 import { heroHref } from "./href";
-import { DemoBadge } from "@/components/ui/DemoBadge";
 
-/** Peta kabupaten + chip saring + daftar setara (5 kabupaten terendah). Klik kabupaten -> ?kab=. */
+/** Peta kabupaten 2D bersih + tab urut Beban Terbesar (Pulang Pisau #1) vs % Kesiapan Terendah (Sukamara #1). */
 export function HeroKabupaten({ stats, kab, elnino }: { stats: KabStat[]; kab: string | null; elnino: boolean }) {
   const router = useRouter();
-  const view3d = useSearchParams().get("peta3d") === "1";
-  const href = (kabBaru: string | null, v3 = view3d) => heroHref({ elnino, kab: kabBaru, peta3d: v3 });
+  const [urut, setUrut] = useState<"beban" | "pct">("beban");
+  const href = (kabBaru: string | null) => heroHref({ elnino, kab: kabBaru, peta3d: false });
   const pilih = (id: string) => router.push(href(id === kab ? null : id), { scroll: false });
   const nama = stats.find((s) => s.kab_id === kab)?.nama;
-  // Hanya kabupaten fokus dengan ≥ 5 blok wajib, agar kabupaten berisi 1 blok tidak menutupi yang benar-benar tertinggal.
-  const terendah = stats
-    .filter((s) => (s as KabStat & { fokus?: boolean }).fokus !== false && s.wajib >= 5)
-    .sort((a, b) => a.pct - b.pct || b.belum - a.belum)
+
+  const kandidat = stats.filter((s) => (s as KabStat & { fokus?: boolean }).fokus !== false && s.wajib >= 5);
+  const daftar = [...kandidat]
+    .sort((a, b) => (urut === "beban" ? b.belum - a.belum || a.pct - b.pct : a.pct - b.pct || b.belum - a.belum))
     .slice(0, 5);
+
   return (
     <div className="flex flex-col gap-3">
       {kab && (
         <p className="flex flex-wrap items-center gap-2 text-[14px]">
-          <span className="rounded-full bg-panel-2 px-3 py-1 font-medium">Kabupaten: {nama ?? kab}</span>
+          <span className="rounded-full bg-panel-2 px-3 py-1 font-medium">Filter Kabupaten: {nama ?? kab}</span>
           <Link href={href(null)} scroll={false} className="inline-flex items-center gap-1 text-ink-2 underline">
-            <X size={14} aria-hidden /> hapus saring
+            <X size={14} aria-hidden /> tampilkan semua
           </Link>
         </p>
       )}
-      <div className="relative h-[320px] overflow-hidden rounded-card border border-line lg:h-[440px]">
-        <KabupatenMap kabStats={stats} onKabClick={pilih} height="100%" view3d={view3d} />
-        <button
-          type="button"
-          aria-pressed={view3d}
-          onClick={() => router.replace(href(kab, !view3d), { scroll: false })}
-          className="absolute right-3 top-[84px] z-20 flex min-h-9 items-center gap-1.5 rounded-control border border-line-2 bg-panel px-3 text-[13px] font-medium text-ink hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-ink aria-pressed:bg-ink aria-pressed:text-ground"
+      <div className="relative h-[300px] overflow-hidden rounded-card border border-line lg:h-[380px]">
+        <KabupatenMap kabStats={stats} onKabClick={pilih} height="100%" view3d={false} />
+        <Link
+          href="/peta?nasional=1"
+          className="absolute right-12 top-3 z-20 inline-flex min-h-9 items-center gap-1.5 rounded-control border border-line-2 bg-panel/95 px-3 py-1.5 text-[12px] font-medium text-ink shadow-xs hover:bg-panel-2"
         >
-          <Box size={16} strokeWidth={1.75} aria-hidden /> 3D
-        </button>
-        {view3d && (
-          <p className="pointer-events-none absolute bottom-[104px] left-3 z-20 flex items-center gap-2 rounded-control border border-line bg-panel/90 px-2 py-1 text-[12px] text-ink-2">
-            tinggi = jumlah blok prioritas belum siap <DemoBadge />
-          </p>
-        )}
+          <Globe2 size={14} aria-hidden />
+          Klaster 33 Provinsi
+        </Link>
       </div>
       <div>
-        <h3 className="mb-1 flex items-center gap-2 text-[13px] font-medium text-ink-3">Kabupaten paling belum siap <DemoBadge /></h3>
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[13px] font-medium text-ink-2">Fokus kabupaten prioritas</h3>
+          <div role="tablist" aria-label="Urutan kabupaten" className="flex gap-1 text-[12px]">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={urut === "beban"}
+              onClick={() => setUrut("beban")}
+              className={cn(
+                "rounded-full px-2.5 py-0.5 font-medium transition-colors",
+                urut === "beban" ? "bg-ink text-white" : "border border-line bg-panel text-ink-2 hover:text-ink",
+              )}
+            >
+              Beban terbesar
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={urut === "pct"}
+              onClick={() => setUrut("pct")}
+              className={cn(
+                "rounded-full px-2.5 py-0.5 font-medium transition-colors",
+                urut === "pct" ? "bg-ink text-white" : "border border-line bg-panel text-ink-2 hover:text-ink",
+              )}
+            >
+              % terendah
+            </button>
+          </div>
+        </div>
         <ul className="divide-y divide-line rounded-card border border-line bg-panel">
-          {terendah.map((s) => (
+          {daftar.map((s) => (
             <li key={s.kab_id}>
               <button
                 type="button"
                 onClick={() => pilih(s.kab_id)}
                 aria-pressed={s.kab_id === kab}
-                className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-[14px] hover:bg-panel-2 aria-pressed:bg-panel-2"
+                className="flex min-h-10 w-full items-center justify-between gap-3 px-3 py-2 text-left text-[14px] hover:bg-panel-2 aria-pressed:bg-panel-2"
               >
-                <span className="font-medium">{s.nama}</span>
+                <span className="flex items-center gap-2 font-medium text-ink">
+                  {s.nama}
+                  {s.nama === "Pulang Pisau" && (
+                    <span className="rounded-full bg-sorot/25 px-2 py-0.5 text-[11px] font-semibold text-ink">Pilot F0 · 43,9% P1</span>
+                  )}
+                </span>
                 <span className="tabular-nums text-ink-2">
-                  {fmtNum(s.belum)} belum siap · {fmtPct(s.pct)}
+                  <strong className="font-semibold text-ink">{fmtNum(s.belum)}</strong>/{fmtNum(s.wajib)} belum siap · {fmtPct(s.pct)}
                 </span>
               </button>
             </li>

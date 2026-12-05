@@ -24,6 +24,8 @@ test.afterEach(() => {
 test("1. demo langsung terbuka tanpa login dan reset", async ({ page }) => {
   await page.goto("/masuk");
   await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.goto("/masuk?pilih=1");
+  await expect(page.getByRole("heading", { level: 1, name: /Sinergi Stakeholder TABAT/ })).toBeVisible();
   const r = await page.request.post("/api/demo/reset");
   expect(r.status()).toBe(200);
 });
@@ -35,10 +37,11 @@ test("2. tujuh halaman dan hero", async ({ page }) => {
   const halaman: [string, RegExp][] = [
     ["/?tur=0", /Siap sebelum 1 Agustus\?/],
     ["/peta?tur=0", /Peta Riwayat/],
+    ["/peta?tur=0&nasional=1", /Peta Riwayat/],
     [`/blok/${blokId}?tur=0`, new RegExp(`Blok ${blokId}`)],
     ["/tugas?tur=0", /^Tugas$/],
-    ["/bukti?tur=0", /Putar Ulang 2023/],
-    ["/data?tur=0", /Cek Data/],
+    ["/bukti?tur=0", /Bukti & Ketahanan Data/],
+    ["/data?tur=0", /Bukti & Ketahanan Data/],
     ["/lapangan?tur=0", /Daring|Luring/],
   ];
   for (const [url, judul] of halaman) {

@@ -12,6 +12,7 @@ export interface Payload {
   tabat_id: string | null;
   kondisi_tabat: string | null;
   akses_aktual: string | null;
+  vegetasi?: string | null;
   foto: string | null;
   catatan: string | null;
   tugas_id: string | null;

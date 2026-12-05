@@ -15,7 +15,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npx next dev -p 3171",
+    command: "npx next dev --webpack -p 3171",
     env: { NEXT_DIST_DIR: ".next/par/t71" },
     url: "http://localhost:3171/masuk",
     reuseExistingServer: true,

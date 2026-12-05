@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS tugas(tugas_id TEXT PRIMARY KEY, block_id INTEGER, je
   alasan_tolak TEXT, catatan_tolak TEXT, alasan_sumber TEXT, dibuat_oleh TEXT, created_at TEXT, updated_at TEXT, is_demo INTEGER);
 CREATE TABLE IF NOT EXISTS kunjungan(kunjungan_id TEXT PRIMARY KEY, client_id TEXT UNIQUE, tugas_id TEXT, block_id INTEGER, jenis TEXT,
   tanggal TEXT, muka_air_cm INTEGER, tabat_id TEXT, kondisi_tabat TEXT, akses_aktual TEXT, foto TEXT, lon REAL, lat REAL,
-  koordinat_sumber TEXT, catatan TEXT, oleh TEXT, created_at TEXT, is_demo INTEGER);
+  koordinat_sumber TEXT, catatan TEXT, oleh TEXT, created_at TEXT, is_demo INTEGER, vegetasi TEXT);
 CREATE TABLE IF NOT EXISTS aktivitas(id INTEGER PRIMARY KEY, waktu TEXT, persona TEXT, aksi TEXT, ref TEXT, ringkas TEXT, is_demo INTEGER);
 CREATE INDEX IF NOT EXISTS ix_tugas_blok ON tugas(block_id);
 CREATE INDEX IF NOT EXISTS ix_kunjungan_blok ON kunjungan(block_id);
@@ -30,7 +30,13 @@ export function ops(): Database.Database {
   // URI (?mode=ro) tidak aktif di better-sqlite3; ATTACH berkas biasa, kita tidak pernah menulis ke ana.
   const anaPath = path.join(process.cwd(), 'data', 'tabat.db').replaceAll('\\', '/').replace(/'/g, "''");
   h.exec(`ATTACH DATABASE '${anaPath}' AS ana`);
+  // Migrasi otomatis bila DB temp lama belum memiliki kolom vegetasi atau masih menyimpan placeholder JPEG 1x1
+  const cols = (h.prepare("PRAGMA table_info(kunjungan)").all() as { name: string }[]).map((c) => c.name);
+  const lama = cols.length > 0 && !cols.includes('vegetasi');
+  if (lama) h.exec('DROP TABLE IF EXISTS tugas; DROP TABLE IF EXISTS kunjungan; DROP TABLE IF EXISTS aktivitas;');
   h.exec(DDL);
+  const oldPix = (h.prepare("SELECT COUNT(*) c FROM kunjungan WHERE is_demo=1 AND foto LIKE 'data:image/jpeg;base64,/9j/4AAQSkZJRg%'").get() as { c: number }).c;
+  if (oldPix > 0) h.exec('DELETE FROM tugas; DELETE FROM kunjungan; DELETE FROM aktivitas;');
   const n = (h.prepare('SELECT COUNT(*) c FROM tugas').get() as { c: number }).c;
   if (n === 0) h.transaction(() => seed(h))();
   g.__tabatOps = h;

@@ -44,3 +44,56 @@ export function getPenolakan(): Penolakan {
   const contoh = h.prepare("select alasan_tolak alasan, catatan_tolak catatan, updated_at from tugas where status='ditolak' and catatan_tolak is not null and trim(catatan_tolak)<>'' order by updated_at desc limit 3").all() as Penolakan['contoh'];
   return { total: perAlasan.reduce((a, r) => a + r.n, 0), perAlasan, perSumber, contoh };
 }
+
+export interface QaRow {
+  id: number;
+  definisi_qa: string;
+  pernah_positif_ha: number;
+  berulang_ha: number;
+  bagian_berulang_pct: number;
+  mask_lengkap_10_tahun_pct: number;
+  rerata_bulan_valid: number;
+}
+
+export interface YearOverlapRow {
+  mask_mode: 'organik' | 'campuran';
+  year_1: number;
+  year_2: number;
+  overlap_cells: number;
+  overlap_ha: number;
+}
+
+export interface KlasterProfilRow {
+  klaster: number;
+  n_prov: number;
+  median_total_rb_ha: number;
+  median_intensitas: number;
+  median_kering_pct: number;
+  median_agu_okt_pct: number;
+  anggota: string;
+  nama_klaster: string;
+  silhouette_ward: number;
+  ari_vs_kmeans: number;
+}
+
+export interface ThreeRegionRow {
+  region: string;
+  sum_annual_ha: number;
+  median_annual_ha: number;
+  max_annual_ha: number;
+  peak_year: number;
+}
+
+export function getResilientData() {
+  return {
+    qa: all<QaRow>('select * from qa_sensitivity order by id'),
+    overlaps: all<YearOverlapRow>('select * from year_overlaps order by overlap_cells desc'),
+  };
+}
+
+export function getKlasterNasional() {
+  return {
+    profil: all<KlasterProfilRow>('select * from klaster_profil order by klaster'),
+    tigaWilayah: all<ThreeRegionRow>('select region, sum_annual_ha, median_annual_ha, max_annual_ha, peak_year from three_regions order by sum_annual_ha desc'),
+  };
+}

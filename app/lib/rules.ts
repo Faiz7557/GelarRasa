@@ -14,6 +14,7 @@ export type Alasan =
   | 'tabat_sudah_baik'
   | 'lainnya';
 export type StatusAir = 'belum' | 'aman' | 'kering';
+export type TahapBlok = 'belum' | 'sedang' | 'intervensi' | 'siap';
 
 export interface BlockLite {
   block_id: number;
@@ -94,10 +95,38 @@ export function waterStatus(cm: number | null | undefined): StatusAir {
   return cm <= AMBANG_AIR_CM ? 'aman' : 'kering';
 }
 
+export function isTabatSafe(kondisi: string | null | undefined): boolean {
+  return kondisi === 'baik' || kondisi === 'tidak_ada';
+}
+
+export function isHydroSafe(v: Pick<Visit, 'muka_air_cm' | 'kondisi_tabat'> | null | undefined): boolean {
+  if (!v || v.muka_air_cm == null || v.kondisi_tabat == null) return false;
+  return v.muka_air_cm <= AMBANG_AIR_CM && isTabatSafe(v.kondisi_tabat);
+}
+
+/** Kunjungan lengkap terbaru pada atau sebelum batas tanggal. */
+export function latestCompleteVisit(
+  blockId: number,
+  visits: readonly Visit[],
+  maxDate?: string,
+  asOf?: string,
+): Visit | null {
+  const valid = visits.filter(
+    (v) =>
+      v.block_id === blockId &&
+      v.muka_air_cm != null &&
+      v.kondisi_tabat != null &&
+      (maxDate == null || v.tanggal.slice(0, 10) <= maxDate.slice(0, 10)) &&
+      (asOf == null || v.tanggal.slice(0, 10) <= asOf.slice(0, 10)),
+  );
+  if (valid.length === 0) return null;
+  return [...valid].sort((a, b) => b.tanggal.slice(0, 10).localeCompare(a.tanggal.slice(0, 10)))[0];
+}
+
 /**
- * PRD §5.3. block.tenggat dari deadlineFor(akses). Siap bila ada kunjungan blok itu dengan
- * muka air & kondisi tabat terisi bertanggal <= tenggat (dan <= asOf bila diberikan),
- * DAN ada tugas 'periksa' berstatus 'terbukti'.
+ * PRD §5.3 + Presisi Hidrologi PP 57/2016 (ambang 40 cm):
+ * Blok dihitung SIAP bila kunjungan lengkap terbaru <= tenggat menunjukkan muka air <= 40 cm
+ * DAN sekat kanal berfungsi baik (atau tidak ada kanal), SERTA tugas 'periksa' berstatus 'terbukti'.
  */
 export function isReady(
   block: { block_id: number; tenggat: string },
@@ -105,17 +134,33 @@ export function isReady(
   tasks: readonly Task[],
   asOf?: string,
 ): boolean {
-  const limit = block.tenggat.slice(0, 10);
-  const okVisit = visits.some(
-    (v) =>
-      v.block_id === block.block_id &&
-      v.muka_air_cm != null &&
-      v.kondisi_tabat != null &&
-      v.tanggal.slice(0, 10) <= limit &&
-      (asOf == null || v.tanggal.slice(0, 10) <= asOf.slice(0, 10)),
-  );
-  if (!okVisit) return false;
+  const latest = latestCompleteVisit(block.block_id, visits, block.tenggat.slice(0, 10), asOf);
+  if (!isHydroSafe(latest)) return false;
   return tasks.some((t) => t.block_id === block.block_id && t.jenis === 'periksa' && t.status === 'terbukti');
+}
+
+/** Status operasional & hidrologis 4-tahap untuk pemetaan dan triage. */
+export function hydroStage(
+  block: { block_id: number; tenggat: string },
+  visits: readonly Visit[],
+  tasks: readonly Task[],
+  asOf?: string,
+): TahapBlok {
+  if (isReady(block, visits, tasks, asOf)) return 'siap';
+  const bVisits = visits.filter((v) => v.block_id === block.block_id && (asOf == null || v.tanggal.slice(0, 10) <= asOf.slice(0, 10)));
+  const latestAny = [...bVisits].sort((a, b) => b.tanggal.slice(0, 10).localeCompare(a.tanggal.slice(0, 10)))[0];
+  if (
+    latestAny &&
+    ((latestAny.muka_air_cm != null && latestAny.muka_air_cm > AMBANG_AIR_CM) ||
+      (latestAny.kondisi_tabat != null && !isTabatSafe(latestAny.kondisi_tabat)))
+  ) {
+    return 'intervensi';
+  }
+  const activeTask = tasks.some(
+    (t) => t.block_id === block.block_id && ['usulan', 'disetujui', 'diperiksa', 'dirawat'].includes(t.status),
+  );
+  if (bVisits.length > 0 || activeTask) return 'sedang';
+  return 'belum';
 }
 
 export interface ReadinessOpts {
@@ -180,13 +225,18 @@ function curveAt(curve: readonly CurvePoint[], n: number): number {
 export function capacityPlan(
   blocks: readonly BlockLite[],
   n: number,
-  opts: { elNino?: boolean; coverageCurve?: readonly CurvePoint[] } = {},
+  opts: { elNino?: boolean; coverageCurve?: readonly CurvePoint[]; kabId?: string | null } = {},
 ): { blocks: BlockLite[]; pctLuasBerulang: number } {
   const rank = (k: Kelas) => KELAS_ORDER.indexOf(k);
-  const sorted = blocks
-    .filter((b) => b.kelas !== 'LAIN')
-    .sort((a, b) => rank(a.kelas) - rank(b.kelas) || compareBlocks(a, b));
+  const pool = blocks.filter((b) => b.kelas !== 'LAIN' && (!opts.kabId || b.kab_id === opts.kabId));
+  const sorted = [...pool].sort((a, b) => rank(a.kelas) - rank(b.kelas) || compareBlocks(a, b));
   const take = sorted.slice(0, Math.max(0, n));
+  if (opts.kabId) {
+    const totCells = pool.reduce((s, b) => s + (b.repeated_cells ?? 0), 0);
+    const takeCells = take.reduce((s, b) => s + (b.repeated_cells ?? 0), 0);
+    const pct = totCells === 0 ? 0 : Math.round((takeCells / totCells) * 1000) / 10;
+    return { blocks: take, pctLuasBerulang: pct };
+  }
   return { blocks: take, pctLuasBerulang: curveAt(opts.coverageCurve ?? [], take.length) };
 }
 

@@ -9,7 +9,6 @@ import { canTransition, type Peran } from "@/lib/rules";
 import { buildWaLink } from "@/lib/wa";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { DemoBadge } from "@/components/ui/DemoBadge";
 import { LABEL_JENIS, type TugasKartu } from "./types";
 
 export type AksiKartu = "setujui" | "tolak" | "terbukti" | "dirawat" | "buka";
@@ -29,12 +28,12 @@ export function TaskCard({ t, peran, baseUrl, onAksi }: { t: TugasKartu; peran: 
         <Link href={`/blok/${t.block_id}`} className="font-display text-[16px] font-semibold text-ink underline-offset-2 hover:underline">
           Blok {t.block_id}
         </Link>
-        <DemoBadge />
+        {t.kelas && <span className="rounded-full bg-panel-2 px-2 py-0.5 text-[11px] font-medium text-ink-2">{LABEL_KELAS[t.kelas as Kelas] ?? t.kelas}</span>}
       </div>
       <p className="text-[13px] text-ink-2">
         {t.kab ?? "-"} · {jenisLabel}
-        {t.kelas && ` · ${LABEL_KELAS[t.kelas as Kelas] ?? t.kelas}`}
       </p>
+      {t.pemangku && <p className="text-[12px] text-ink-3">Kewenangan: {t.pemangku}</p>}
       <p className="flex items-center gap-2 text-[13px] text-ink-2">
         {pemilik ? (
           <>

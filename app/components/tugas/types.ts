@@ -20,13 +20,20 @@ export interface TugasKartu {
   mingguIni: boolean;
   /** tenggat bawaan dari akses blok (untuk dialog Setujui) */
   tenggatBawaan: string;
+  kawasan?: string | null;
+  pemangku?: string | null;
 }
 
-export interface Bukti {
+export interface BuktiItem {
   foto: string;
   tanggal: string;
   muka_air_cm: number | null;
   kondisi_tabat: string | null;
+  jenis?: string;
+}
+
+export interface Bukti extends BuktiItem {
+  sebelum?: BuktiItem | null;
 }
 
 export const LABEL_JENIS: Record<string, string> = {

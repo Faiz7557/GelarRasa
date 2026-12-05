@@ -18,6 +18,11 @@ export const C = {
   ink: "#2c2318",
   telatSoft: "#f4d9cf",
   siapSoft: "#e3ebd9",
+  klaster0: "#d6cfc2",
+  klaster1: "#a8432a",
+  klaster2: "#d4943a",
+  klaster3: "#e4be7a",
+  klaster4: "#4e7082",
 } as const;
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -51,6 +56,7 @@ export function buildStyle(mode: "blok" | "kabupaten"): StyleSpecification {
     // Tanpa glyphs/tile eksternal: label berupa marker HTML (BlockMapInner).
     sources: {
       indonesia: { type: "geojson", data: "/geo/indonesia.geojson" },
+      "indonesia-klaster": { type: "geojson", data: "/geo/indonesia-klaster.geojson" },
       provinsi: { type: "geojson", data: "/geo/provinsi.geojson" },
       mask: { type: "geojson", data: empty as never },
       gambut: { type: "geojson", data: "/geo/gambut.geojson" },
@@ -65,6 +71,31 @@ export function buildStyle(mode: "blok" | "kabupaten"): StyleSpecification {
     layers: [
       { id: "laut", type: "background", paint: { "background-color": C.laut } },
       { id: "indonesia-darat", type: "fill", source: "indonesia", paint: { "fill-color": C.daratan } },
+      {
+        id: "klaster-isi",
+        type: "fill",
+        source: "indonesia-klaster",
+        layout: { visibility: "none" },
+        paint: {
+          "fill-color": [
+            "match",
+            ["to-number", ["get", "klaster"], 0],
+            1, C.klaster1,
+            2, C.klaster2,
+            3, C.klaster3,
+            4, C.klaster4,
+            C.klaster0,
+          ],
+          "fill-opacity": 0.9,
+        },
+      },
+      {
+        id: "klaster-garis",
+        type: "line",
+        source: "indonesia-klaster",
+        layout: { visibility: "none" },
+        paint: { "line-color": "#faf5ec", "line-width": 1.1 },
+      },
       { id: "prov-tetangga", type: "fill", source: "provinsi", filter: ["==", ["get", "fokus"], 0], paint: { "fill-color": C.provTetangga } },
       { id: "prov-tetangga-garis", type: "line", source: "provinsi", filter: ["==", ["get", "fokus"], 0], paint: { "line-color": C.provTetanggaGaris, "line-width": 1 } },
       { id: "prov-fokus", type: "fill", source: "provinsi", filter: ["==", ["get", "fokus"], 1], paint: { "fill-color": C.provFokus } },

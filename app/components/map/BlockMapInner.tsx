@@ -13,6 +13,15 @@ import { pilar } from "./pillars";
 import { buildStyle, kelasPct, type KabStat } from "./style";
 import { useBlockAttrs, type BlokAttrs } from "./useBlockAttrs";
 
+export type MapPinItem = {
+  id: string;
+  lon: number;
+  lat: number;
+  warna: string;
+  simbol?: "tabat" | "kunjungan";
+  label: string;
+};
+
 export type BlockMapProps = {
   filter?: { kelas?: string[]; kab?: string | null; ids?: Set<number> | number[] };
   highlightId?: number | null;
@@ -30,6 +39,13 @@ export type BlockMapProps = {
   inset?: boolean;
   /** 3D: mode "blok" = menara pengulangan (1 lantai = 1 tahun berjejak); mode "kabupaten" = tinggi menurut blok belum siap. */
   view3d?: boolean;
+  /** Mode konteks makro 33 Provinsi Indonesia (Ward Agglomerative Clustering). */
+  nasional?: boolean;
+  onNasionalChange?: (aktif: boolean) => void;
+  /** Pin titik sekat kanal & kunjungan GPS untuk peta mini Kartu Lokasi. */
+  markers?: MapPinItem[];
+  /** Sembunyikan tombol global besar pada peta mini. */
+  compactControls?: boolean;
 };
 
 type Fc = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, Record<string, unknown>>;
@@ -74,17 +90,19 @@ function titikLabel(g: GeoJSON.Polygon | GeoJSON.MultiPolygon): [number, number]
 
 const tombol = "flex items-center gap-2 rounded-control border border-line-2 bg-panel px-3 py-2 text-[13px] font-medium text-ink hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-ink";
 
-export default function BlockMapInner({ filter, highlightId = null, focus = null, onBlockClick, mode = "blok", kabStats, onKabClick, className, height = 560, attrs: attrsProp, inset = true, view3d = false }: BlockMapProps) {
+export default function BlockMapInner({ filter, highlightId = null, focus = null, onBlockClick, mode = "blok", kabStats, onKabClick, className, height = 560, attrs: attrsProp, inset = true, view3d = false, nasional = false, onNasionalChange, markers, compactControls = false }: BlockMapProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const labelsRef = useRef<Label[]>([]);
+  const pinMarkersRef = useRef<maplibregl.Marker[]>([]);
   const jendelaRef = useRef<Bounds>(JENDELA_CADANGAN);
   const hiddenRef = useRef<Set<number>>(new Set());
   const sorotRef = useRef<number | null>(null);
   const view3dRef = useRef(view3d);
+  const nasionalRef = useRef(nasional);
   const pilarRef = useRef(false);
   const camRef = useRef<{ center: maplibregl.LngLat; zoom: number } | null>(null);
-  const cb = useRef({ onBlockClick, onKabClick, mode, kabStats });
+  const cb = useRef({ onBlockClick, onKabClick, onNasionalChange, mode, kabStats });
   const [webgl] = useState(webglAda);
   const [gagal, setGagal] = useState(false);
   const [siap, setSiap] = useState(false);
@@ -94,8 +112,9 @@ export default function BlockMapInner({ filter, highlightId = null, focus = null
   const [kabIds, setKabIds] = useState<{ kab: string; ids: Set<number> } | null>(null);
 
   useEffect(() => {
-    cb.current = { onBlockClick, onKabClick, mode, kabStats };
+    cb.current = { onBlockClick, onKabClick, onNasionalChange, mode, kabStats };
     view3dRef.current = view3d;
+    nasionalRef.current = nasional;
   });
 
   const segarkanLabel = useCallback(() => {
@@ -163,6 +182,20 @@ export default function BlockMapInner({ filter, highlightId = null, focus = null
     let hover: string | null = null;
     const kabState = (id: string, hover: boolean) => map.setFeatureState({ source: "kabupaten", id }, { hover });
     map.on("mousemove", (e) => {
+      if (nasionalRef.current && map.getLayer("klaster-isi")) {
+        const fk = map.queryRenderedFeatures(e.point, { layers: ["klaster-isi"] })[0];
+        map.getCanvas().style.cursor = fk ? "pointer" : "";
+        if (fk) {
+          const p = fk.properties ?? {};
+          const rb = Math.round(Number(p.total_ha ?? 0) / 1000);
+          setTip({
+            x: e.point.x,
+            y: e.point.y,
+            teks: `${p.unit_nama ?? p.nama} · K${p.klaster} (${p.nama_klaster}) · ${fmtNum(rb)} rb ha (10 thn) · ${fmtPct(Number(p.agu_okt_pct ?? 0))} Agu–Okt`,
+          });
+        } else setTip(null);
+        return;
+      }
       const kab = cb.current.mode === "kabupaten";
       const f = kab
         ? map.queryRenderedFeatures(e.point, { layers: view3dRef.current ? ["kab-3d", "kab-isi"] : ["kab-isi"] })[0]
@@ -180,6 +213,16 @@ export default function BlockMapInner({ filter, highlightId = null, focus = null
     });
     map.on("mouseout", () => setTip(null));
     map.on("click", (e) => {
+      if (nasionalRef.current && map.getLayer("klaster-isi")) {
+        const fk = map.queryRenderedFeatures(e.point, { layers: ["klaster-isi"] })[0];
+        if (fk) {
+          const nm = String(fk.properties?.nama ?? "");
+          if (nm.includes("Kalimantan") && cb.current.onNasionalChange) {
+            cb.current.onNasionalChange(false);
+          }
+        }
+        return;
+      }
       if (cb.current.mode === "kabupaten") {
         const f = map.queryRenderedFeatures(e.point, { layers: view3dRef.current ? ["kab-3d", "kab-isi"] : ["kab-isi"] })[0];
         if (f) cb.current.onKabClick?.(String(f.id));
@@ -363,30 +406,110 @@ export default function BlockMapInner({ filter, highlightId = null, focus = null
   const fLat = focus?.[1];
   useEffect(() => {
     focusRef.current = fLon != null && fLat != null ? [fLon, fLat] : null;
-    if (siap && fLon != null && fLat != null) mapRef.current?.jumpTo({ center: [fLon, fLat], zoom: 11 });
+    if (siap && fLon != null && fLat != null) mapRef.current?.jumpTo({ center: [fLon, fLat], zoom: 11.4 });
   }, [siap, fLon, fLat]);
+
+  // Mode Klaster Nasional 33 Provinsi (RQ1) vs Jendela Studi h29v09
+  const prevNasRef = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!siap || !map || !map.getLayer("klaster-isi")) return;
+    const v = (b: boolean) => (b ? "visible" : "none");
+    map.setLayoutProperty("klaster-isi", "visibility", v(nasional));
+    map.setLayoutProperty("klaster-garis", "visibility", v(nasional));
+    for (const ly of ["prov-tetangga", "prov-tetangga-garis", "prov-fokus", "prov-fokus-garis", "luar-jendela", "gambut", "kab-isi", "kab-garis"]) {
+      if (map.getLayer(ly)) map.setLayoutProperty(ly, "visibility", v(!nasional));
+    }
+    if (!nasional && mode === "blok") {
+      map.setLayoutProperty("blok-isi", "visibility", v(!view3d));
+      map.setLayoutProperty("blok-hotspot", "visibility", v(!view3d));
+      if (map.getLayer("blocks-3d")) map.setLayoutProperty("blocks-3d", "visibility", v(view3d));
+    } else if (nasional) {
+      for (const ly of ["blok-isi", "blok-hotspot", "blocks-3d"]) {
+        if (map.getLayer(ly)) map.setLayoutProperty(ly, "visibility", "none");
+      }
+    }
+    const diam = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (nasional) {
+      map.fitBounds(INDONESIA, { padding: 24, pitch: 0, bearing: 0, duration: diam ? 0 : 750 });
+      prevNasRef.current = true;
+    } else if (prevNasRef.current) {
+      prevNasRef.current = false;
+      map.fitBounds(jendelaRef.current, { padding: 24, pitch: view3d ? 55 : 0, bearing: view3d ? -15 : 0, duration: diam ? 0 : 750 });
+    }
+    segarkanLabel();
+  }, [siap, nasional, mode, view3d, segarkanLabel]);
+
+  // Pin marker sekat kanal & kunjungan GPS untuk peta mini Kartu Lokasi
+  useEffect(() => {
+    pinMarkersRef.current.forEach((m) => m.remove());
+    pinMarkersRef.current = [];
+    const map = mapRef.current;
+    if (!siap || !map || !markers?.length) return;
+    for (const mk of markers) {
+      const el = document.createElement("div");
+      el.title = mk.label;
+      el.setAttribute("aria-label", mk.label);
+      el.className =
+        mk.simbol === "kunjungan"
+          ? "h-3.5 w-3.5 rounded-full border-2 border-white shadow-sm"
+          : "h-3.5 w-3.5 rounded-[3px] border-[1.5px] border-[#2c2318] shadow-sm";
+      el.style.backgroundColor = mk.warna;
+      const marker = new maplibregl.Marker({ element: el }).setLngLat([mk.lon, mk.lat]).addTo(map);
+      pinMarkersRef.current.push(marker);
+    }
+    return () => {
+      pinMarkersRef.current.forEach((m) => m.remove());
+      pinMarkersRef.current = [];
+    };
+  }, [siap, markers]);
 
   if (!webgl || gagal) return <MapFallbackList mode={mode} kabStats={kabStats} kelas={filter?.kelas} onBlockClick={onBlockClick} onKabClick={onKabClick} />;
 
   return (
     <div className={cn("relative overflow-hidden rounded-card border border-line", className)} style={{ height }}>
       <div ref={boxRef} style={{ position: "absolute", inset: 0 }} />
-      <div className="absolute left-3 top-3 z-10 flex flex-wrap gap-2">
-        <button
-          type="button"
-          aria-label="Kembali ke jendela studi"
-          onClick={() => mapRef.current?.fitBounds(jendelaRef.current, { padding: 24, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() })}
-          className={tombol}
-        >
-          <Maximize2 size={16} strokeWidth={1.75} aria-hidden />
-          Kembali ke jendela studi
-        </button>
-        <button type="button" onClick={() => mapRef.current?.fitBounds(INDONESIA, { padding: 16, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() })} className={tombol}>
-          <Globe2 size={16} strokeWidth={1.75} aria-hidden />
-          Lihat Indonesia
-        </button>
-      </div>
-      {inset && <IndonesiaInset className="pointer-events-none absolute bottom-7 left-3 z-10 h-[70px] w-[180px] rounded-control border border-line bg-panel/85 p-1" />}
+      {compactControls ? (
+        fLon != null && fLat != null && (
+          <div className="absolute left-2.5 top-2.5 z-10 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => mapRef.current?.jumpTo({ center: [fLon, fLat], zoom: 11.4 })}
+              className="rounded-control border border-line-2 bg-panel/95 px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-panel-2"
+            >
+              Pusatkan blok
+            </button>
+            <span className="rounded-control border border-line bg-panel/90 px-2 py-1 text-[11px] text-ink-2">1 kotak = &plusmn;2,3 km</span>
+          </div>
+        )
+      ) : (
+        <div className="absolute left-3 top-3 z-10 flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-label="Kembali ke jendela studi"
+            onClick={() => {
+              if (nasional && onNasionalChange) onNasionalChange(false);
+              else mapRef.current?.fitBounds(jendelaRef.current, { padding: 24, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() });
+            }}
+            className={tombol}
+          >
+            <Maximize2 size={16} strokeWidth={1.75} aria-hidden />
+            {nasional ? "Zoom-In ke Jendela Gambut h29v09" : "Kembali ke jendela studi"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (onNasionalChange) onNasionalChange(!nasional);
+              else mapRef.current?.fitBounds(INDONESIA, { padding: 16, pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() });
+            }}
+            className={cn(tombol, nasional && "bg-ink text-white hover:bg-ink-2")}
+          >
+            <Globe2 size={16} strokeWidth={1.75} aria-hidden />
+            {onNasionalChange ? (nasional ? "Tutup Klaster Nasional" : "Klaster 33 Provinsi") : "Lihat Indonesia"}
+          </button>
+        </div>
+      )}
+      {inset && !nasional && <IndonesiaInset className="pointer-events-none absolute bottom-7 left-3 z-10 h-[70px] w-[180px] rounded-control border border-line bg-panel/85 p-1" />}
       {tip && (
         <div role="tooltip" className="pointer-events-none absolute z-10 rounded-control border border-line bg-panel px-2 py-1 text-[13px] text-ink shadow-[0_8px_24px_rgb(0_0_0/.08)]" style={{ left: tip.x + 12, top: tip.y + 12 }}>
           {tip.teks}

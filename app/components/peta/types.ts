@@ -1,4 +1,4 @@
-export type StatusBlok = "belum" | "sedang" | "siap";
+export type StatusBlok = "belum" | "sedang" | "intervensi" | "siap";
 export type KelasPeta = "P1" | "P2" | "CEK" | "PANTAU";
 
 export type BlokPeta = {
@@ -20,6 +20,11 @@ export type FilterPeta = {
 };
 
 export const KELAS_PETA: KelasPeta[] = ["P1", "P2", "CEK", "PANTAU"];
-export const STATUS_PETA: StatusBlok[] = ["belum", "sedang", "siap"];
-export const LABEL_STATUS: Record<StatusBlok, string> = { belum: "Belum", sedang: "Sedang", siap: "Siap" };
-export const VARIAN_STATUS = { belum: "netral", sedang: "segera", siap: "siap" } as const;
+export const STATUS_PETA: StatusBlok[] = ["belum", "intervensi", "sedang", "siap"];
+export const LABEL_STATUS: Record<StatusBlok, string> = {
+  belum: "Belum",
+  intervensi: "Kering / Rawat",
+  sedang: "Sedang",
+  siap: "Siap",
+};
+export const VARIAN_STATUS = { belum: "netral", intervensi: "telat", sedang: "segera", siap: "siap" } as const;

@@ -12,7 +12,8 @@ const MAX_BODY = 300 * 1024;
 const MAX_FOTO = 150 * 1024;
 const KONDISI = ['baik', 'rembes', 'rusak', 'jebol', 'tidak_ada'];
 const AKSES = ['jalan', 'sungai', 'sulit', 'tidak_bisa'];
-const FOTO_RE = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/;
+const VEGETASI = ['semak_pakis', 'belukar', 'kebun', 'hutan_sekunder'];
+const FOTO_RE = /^data:image\/(?:jpeg|svg\+xml);base64,([A-Za-z0-9+/]+={0,2})$/;
 
 const opt = (v: unknown) => v === undefined || v === null;
 
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
   if (!opt(b.muka_air_cm) && !(Number.isInteger(b.muka_air_cm) && (b.muka_air_cm as number) >= 0 && (b.muka_air_cm as number) <= 200)) return fail('muka_air_cm harus bilangan bulat 0 sampai 200 atau kosong.');
   if (!opt(b.kondisi_tabat) && !KONDISI.includes(b.kondisi_tabat as string)) return fail('kondisi_tabat tidak valid.');
   if (!opt(b.akses_aktual) && !AKSES.includes(b.akses_aktual as string)) return fail('akses_aktual tidak valid.');
+  if (!opt(b.vegetasi) && !VEGETASI.includes(b.vegetasi as string)) return fail('vegetasi tidak valid.');
   if (!opt(b.catatan) && (typeof b.catatan !== 'string' || b.catatan.length > 500)) return fail('Catatan maksimal 500 karakter.');
   if (!opt(b.tabat_id) && (typeof b.tabat_id !== 'string' || b.tabat_id.length > 64)) return fail('tabat_id tidak valid.');
   if (!opt(b.tugas_id) && typeof b.tugas_id !== 'string') return fail('tugas_id tidak valid.');
@@ -90,9 +92,9 @@ export async function POST(req: NextRequest) {
         : h.prepare('SELECT tugas_id, status FROM tugas WHERE block_id = ? AND status = ? ORDER BY created_at DESC, tugas_id DESC LIMIT 1').get(blockId, dari)
     ) as { tugas_id: string; status: string } | undefined;
     h.prepare(
-      `INSERT INTO kunjungan(kunjungan_id, client_id, tugas_id, block_id, jenis, tanggal, muka_air_cm, tabat_id, kondisi_tabat, akses_aktual, foto, lon, lat, koordinat_sumber, catatan, oleh, created_at, is_demo)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`,
-    ).run(id, b.client_id, t?.tugas_id ?? null, blockId, jenis, b.tanggal, b.muka_air_cm ?? null, b.tabat_id ?? null, b.kondisi_tabat ?? null, b.akses_aktual ?? null, b.foto ?? null, lon ?? null, lat ?? null, sumber, b.catatan ?? null, r.persona.id, now);
+      `INSERT INTO kunjungan(kunjungan_id, client_id, tugas_id, block_id, jenis, tanggal, muka_air_cm, tabat_id, kondisi_tabat, akses_aktual, foto, lon, lat, koordinat_sumber, catatan, oleh, created_at, is_demo, vegetasi)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)`,
+    ).run(id, b.client_id, t?.tugas_id ?? null, blockId, jenis, b.tanggal, b.muka_air_cm ?? null, b.tabat_id ?? null, b.kondisi_tabat ?? null, b.akses_aktual ?? null, b.foto ?? null, lon ?? null, lat ?? null, sumber, b.catatan ?? null, r.persona.id, now, b.vegetasi ?? null);
     catat(r.persona.id, 'kunjungan', id, `${r.persona.nama} mencatat kunjungan ${jenis} di blok ${blockId}`);
     if (t && t.status === dari) {
       h.prepare('UPDATE tugas SET status=?, updated_at=? WHERE tugas_id=?').run(ke, now, t.tugas_id);

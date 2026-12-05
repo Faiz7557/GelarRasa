@@ -4,6 +4,19 @@ import { getReplay } from "./data";
 
 export type Skenario = { skenario: string; label: string; blok: number; pct_blok: number; pct_tangkap_2023: number };
 export type TitikKurva = { n_blok: number; pct_blok: number; pct_tangkap: number; pct_acak: number };
+export type ReplayUpgradedRow = {
+  id: number;
+  periode: string;
+  skenario: string;
+  blok: number;
+  pct_blok: number;
+  pct_tangkap: number;
+  ekspektasi_acak: number;
+  mc_mean: number;
+  mc_ci_low: number;
+  mc_ci_high: number;
+  lift: number;
+};
 
 import { BIT } from "@/components/bukti/bits";
 
@@ -11,6 +24,7 @@ import { BIT } from "@/components/bukti/bits";
 
 export type ReplayData = {
   skenario: Skenario[];
+  upgraded: ReplayUpgradedRow[];
   kurva: TitikKurva[];
   /** [block_id, bit] hanya untuk blok yang punya setidaknya satu bit. */
   blok: [number, number][];
@@ -36,5 +50,6 @@ export function getReplayData(): ReplayData {
     }
     if (v) m.set(b.block_id, v);
   }
-  return { skenario: r.skenario as Skenario[], kurva: r.kurva as TitikKurva[], blok: [...m], hitung: h };
+  const upgraded = all<ReplayUpgradedRow>("select * from replay_upgraded order by id");
+  return { skenario: r.skenario as Skenario[], upgraded, kurva: r.kurva as TitikKurva[], blok: [...m], hitung: h };
 }

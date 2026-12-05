@@ -100,7 +100,7 @@ def main():
     eq('meta as_of/deadline', (q1("SELECT value FROM meta WHERE key='as_of'"), q1("SELECT value FROM meta WHERE key='deadline'")), (C.AS_OF, C.DEADLINE))
 
     # ---- seed
-    tabs = ['seed_akses', 'seed_tabat', 'seed_tugas', 'seed_kunjungan', 'seed_aktivitas']
+    tabs = ['seed_akses', 'seed_tabat', 'seed_konteks_blok', 'seed_tugas', 'seed_kunjungan', 'seed_aktivitas']
     for t in tabs:
         n = q1(f'SELECT COUNT(*) FROM {t}')
         check(f'{t} tidak kosong', n > 0)
@@ -120,16 +120,35 @@ def main():
     check('alasan tolak: 5 contoh', len(rej) == 5, f'(didapat {len(rej)})')
     check('alasan tolak: 4 kategori', rej.nunique() == 4, f'(didapat {rej.nunique()})')
     check('alasan tolak valid enum', set(rej) <= {'akses_terputus', 'sudah_dibasahi', 'bukan_gambut', 'di_luar_kewenangan', 'tabat_sudah_baik', 'lainnya'})
-    # kesiapan (PRD 5.3): kunjungan lengkap sebelum tenggat + tugas periksa terbukti
+    # kesiapan hidrologis: kunjungan lengkap terakhir sebelum tenggat memiliki TMAT <= 40 cm & sekat baik/tidak_ada + tugas periksa terbukti
     d = qd("""SELECT b.block_id, k.nama kab, k.fokus, a.akses,
-        (SELECT MIN(v.tanggal) FROM seed_kunjungan v WHERE v.block_id=b.block_id AND v.muka_air_cm IS NOT NULL AND v.kondisi_tabat IS NOT NULL) lengkap,
+        (SELECT v.tanggal FROM seed_kunjungan v WHERE v.block_id=b.block_id AND v.muka_air_cm IS NOT NULL AND v.kondisi_tabat IS NOT NULL ORDER BY v.tanggal DESC, v.created_at DESC, v.kunjungan_id DESC LIMIT 1) lengkap,
+        (SELECT v.muka_air_cm FROM seed_kunjungan v WHERE v.block_id=b.block_id AND v.muka_air_cm IS NOT NULL AND v.kondisi_tabat IS NOT NULL ORDER BY v.tanggal DESC, v.created_at DESC, v.kunjungan_id DESC LIMIT 1) air_akhir,
+        (SELECT v.kondisi_tabat FROM seed_kunjungan v WHERE v.block_id=b.block_id AND v.muka_air_cm IS NOT NULL AND v.kondisi_tabat IS NOT NULL ORDER BY v.tanggal DESC, v.created_at DESC, v.kunjungan_id DESC LIMIT 1) kond_akhir,
         (SELECT COUNT(*) FROM seed_tugas t WHERE t.block_id=b.block_id AND t.jenis='periksa' AND t.status='terbukti') terbukti
         FROM blocks b JOIN kabupaten k USING(kab_id) JOIN seed_akses a USING(block_id) WHERE b.kelas='P1'""")
     lead = {'jalan': 7, 'sungai': 14, 'sulit': 21}
     d['tenggat'] = [(date.fromisoformat(C.DEADLINE) - timedelta(days=lead[a] + 7)).isoformat() for a in d.akses]
-    d['siap'] = d.lengkap.notna() & (d.lengkap <= d.tenggat) & (d.terbukti > 0)
+    d['siap'] = d.lengkap.notna() & (d.lengkap <= d.tenggat) & (d.air_akhir <= 40) & d.kond_akhir.isin(['baik', 'tidak_ada']) & (d.terbukti > 0)
     pct = 100 * d.siap.mean()
     check('kesiapan P1 30-40%', 30 <= pct <= 40, f'(didapat {pct:.1f}%)')
+    eq('tidak ada blok siap yang TMAT > 40 cm', int((d.siap & (d.air_akhir > 40)).sum()), 0)
+    eq('seed_konteks_blok jumlah', q1('SELECT COUNT(*) FROM seed_konteks_blok'), 358 + 166 + 119)
+    eq('foto seed berupa SVG ilustrasi bukan JPEG 1x1', q1("SELECT COUNT(*) FROM seed_kunjungan WHERE foto IS NOT NULL AND foto NOT LIKE 'data:image/svg+xml;base64,%'"), 0)
+
+    # ---- tabel riset lanjutan (RQ1-RQ3 & multi-backtest)
+    eq('klaster_provinsi 33 unit', q1('SELECT COUNT(*) FROM klaster_provinsi'), 33)
+    eq('klaster_profil 4 klaster', q1('SELECT COUNT(*) FROM klaster_profil'), 4)
+    eq('three_regions 3 wilayah', q1('SELECT COUNT(*) FROM three_regions'), 3)
+    eq('qa_sensitivity 4 aturan', q1('SELECT COUNT(*) FROM qa_sensitivity'), 4)
+    eq('replay_upgraded 11 baris', q1('SELECT COUNT(*) FROM replay_upgraded'), 11)
+    check('year_overlaps 2019-2023 organik = 2695 sel', q1("SELECT overlap_cells FROM year_overlaps WHERE mask_mode='organik' AND year_1=2019 AND year_2=2023") == 2695)
+    eq('facts luas_berulang_ha ~144207.7', round(f.get('luas_berulang_ha', 0)), 144208)
+    eq('facts pulpis_p1_blok = 157', int(f.get('pulpis_p1_blok', 0)), 157)
+    pk = C.GEO_DIR / 'indonesia-klaster.geojson'
+    gjk = json.loads(pk.read_text(encoding='utf-8'))
+    eq('indonesia-klaster.geojson 34 fitur GADM', len(gjk['features']), 34)
+    check('indonesia-klaster.geojson < 200 KB', pk.stat().st_size < 200_000, f'({pk.stat().st_size} byte)')
     g = d[d.fokus == 1].groupby('kab').agg(n=('siap', 'size'), s=('siap', 'sum'))
     g = g[g.n >= 10]
     check('>=1 kabupaten fokus (>=10 P1) kesiapan < 15%', bool(((100 * g.s / g.n) < 15).any()), f'(kabupaten: {(100 * g.s / g.n).round(1).to_dict()})')
