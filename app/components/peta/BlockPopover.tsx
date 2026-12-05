@@ -14,7 +14,7 @@ export function BlockPopover({ blok, onClose, className }: { blok: BlokPeta; onC
     <div
       role="dialog"
       aria-label={`Blok ${blok.block_id}`}
-      className={cn("w-[min(300px,calc(100%-24px))] rounded-card border border-line bg-panel p-4 shadow-[0_8px_24px_rgb(0_0_0/.12)]", className)}
+      className={cn("anim-muncul origin-bottom-left w-[min(300px,calc(100%-24px))] rounded-card border border-line bg-panel p-4 shadow-[0_8px_24px_rgb(0_0_0/.12)]", className)}
     >
       <div className="flex items-start justify-between gap-2">
         <div>

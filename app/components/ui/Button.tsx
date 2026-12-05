@@ -22,7 +22,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-control font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "tekan inline-flex items-center justify-center gap-2 rounded-control font-medium disabled:cursor-not-allowed disabled:opacity-50",
         VARIAN[varian],
         UKURAN[ukuran],
         className,

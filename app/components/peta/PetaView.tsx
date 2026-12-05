@@ -139,58 +139,61 @@ export function PetaView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
-          {nas ? (
-            <p className="rounded-card border border-line bg-panel px-4 py-3 text-[13px] text-ink-2">
-              Menampilkan <strong>Konteks Makro 33 Provinsi Indonesia</strong> (GWIS 2015–2024). Klik provinsi di Kalimantan atau tombol Zoom-In untuk kembali ke level blok gambut.
-            </p>
-          ) : sim ? (
-            <p className="rounded-card border border-line bg-panel px-4 py-3 text-[13px] text-ink-2">
-              Peta dan daftar menampilkan blok teratas hasil simulasi kapasitas regu (dapat disaring per kabupaten di dalam panel Simulasi).
-            </p>
-          ) : (
-            <Filters nilai={f} kabs={kabs} onChange={ubah} onReset={reset} />
-          )}
+      {/* Baris alat: preset cepat kiri, aksi peta kanan; filter selebar penuh di bawahnya (tidak berbagi baris = tidak ada ruang kosong). */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {!nas && !sim && pulpisId ? (
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <span className="text-ink-3">Preset cepat:</span>
+            <button
+              type="button"
+              onClick={() => ubah({ ...f, kab: f.kab === pulpisId ? "" : pulpisId, kelas: ["P1"] })}
+              className="rounded-full border border-line-2 bg-panel px-2.5 py-1 font-medium text-ink hover:bg-panel-2"
+            >
+              Pilot F0: Pulang Pisau (157 P1)
+            </button>
+            <button
+              type="button"
+              onClick={() => ubah({ ...f, status: ["intervensi"] })}
+              className="rounded-full border border-line-2 bg-panel px-2.5 py-1 font-medium text-ink hover:bg-panel-2"
+            >
+              TMAT &gt;40 cm / Tabat Rusak
+            </button>
+            <button
+              type="button"
+              onClick={() => ubah({ ...f, kelas: ["P1", "P2"], kurang4: true })}
+              className="rounded-full border border-line-2 bg-panel px-2.5 py-1 font-medium text-ink hover:bg-panel-2"
+            >
+              Prioritas Pengamatan &lt;4 Tahun
+            </button>
+          </div>
+        ) : (
+          <span />
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button varian={nas ? "primer" : "sekunder"} aria-pressed={nas} onClick={() => ubahNas(!nas)}>
+            <Globe2 size={16} strokeWidth={1.75} aria-hidden />
+            {nas ? "Peta Blok Gambut" : "Klaster 33 Provinsi"}
+          </Button>
+          <Button varian="sekunder" aria-pressed={d3} disabled={nas} onClick={ubah3d}>
+            {d3 ? <MapIcon size={16} strokeWidth={1.75} aria-hidden /> : <Box size={16} strokeWidth={1.75} aria-hidden />}
+            {d3 ? "Tampilan 2D" : "Tampilan 3D"}
+          </Button>
+          <Button varian={sim ? "primer" : "sekunder"} aria-expanded={sim} aria-controls="simulasi" onClick={bukaSim}>
+            <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden /> Simulasi Regu
+          </Button>
         </div>
-        <Button varian={nas ? "primer" : "sekunder"} aria-pressed={nas} onClick={() => ubahNas(!nas)}>
-          <Globe2 size={16} strokeWidth={1.75} aria-hidden />
-          {nas ? "Peta Blok Gambut" : "Klaster 33 Provinsi"}
-        </Button>
-        <Button varian="sekunder" aria-pressed={d3} disabled={nas} onClick={ubah3d}>
-          {d3 ? <MapIcon size={16} strokeWidth={1.75} aria-hidden /> : <Box size={16} strokeWidth={1.75} aria-hidden />}
-          {d3 ? "Tampilan 2D" : "Tampilan 3D"}
-        </Button>
-        <Button varian={sim ? "primer" : "sekunder"} aria-expanded={sim} aria-controls="simulasi" onClick={bukaSim}>
-          <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden /> Simulasi Regu
-        </Button>
       </div>
 
-      {!nas && !sim && pulpisId && (
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
-          <span className="text-ink-3">Preset cepat:</span>
-          <button
-            type="button"
-            onClick={() => ubah({ ...f, kab: f.kab === pulpisId ? "" : pulpisId, kelas: ["P1"] })}
-            className="rounded-full border border-line-2 bg-panel px-2.5 py-1 font-medium text-ink hover:bg-panel-2"
-          >
-            Pilot F0: Pulang Pisau (157 P1)
-          </button>
-          <button
-            type="button"
-            onClick={() => ubah({ ...f, status: ["intervensi"] })}
-            className="rounded-full border border-line-2 bg-panel px-2.5 py-1 font-medium text-ink hover:bg-panel-2"
-          >
-            TMAT &gt;40 cm / Tabat Rusak
-          </button>
-          <button
-            type="button"
-            onClick={() => ubah({ ...f, kelas: ["P1", "P2"], kurang4: true })}
-            className="rounded-full border border-line-2 bg-panel px-2.5 py-1 font-medium text-ink hover:bg-panel-2"
-          >
-            Prioritas Pengamatan &lt;4 Tahun
-          </button>
-        </div>
+      {nas ? (
+        <p className="rounded-card border border-line bg-panel px-4 py-3 text-[13px] text-ink-2">
+          Menampilkan <strong>Konteks Makro 33 Provinsi Indonesia</strong> (GWIS 2015–2024). Klik provinsi di Kalimantan atau tombol Zoom-In untuk kembali ke level blok gambut.
+        </p>
+      ) : sim ? (
+        <p className="rounded-card border border-line bg-panel px-4 py-3 text-[13px] text-ink-2">
+          Peta dan daftar menampilkan blok teratas hasil simulasi kapasitas regu (dapat disaring per kabupaten di dalam panel Simulasi).
+        </p>
+      ) : (
+        <Filters nilai={f} kabs={kabs} onChange={ubah} onReset={reset} />
       )}
 
       {!nas && (

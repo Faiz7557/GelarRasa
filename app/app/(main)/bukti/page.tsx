@@ -154,7 +154,7 @@ export default function Bukti() {
                 {tolak.contoh.map((c, i) => (
                   <div key={i} className="rounded-control border border-line bg-panel-2 p-2.5 text-[13px]">
                     <Badge>{LABEL_ALASAN[c.alasan as Alasan] ?? c.alasan}</Badge>{" "}
-                    <span className="ml-1">{c.catatan}</span>
+                    <span className="mt-1.5 block leading-5 text-ink-2">{c.catatan}</span>
                   </div>
                 ))}
               </div>

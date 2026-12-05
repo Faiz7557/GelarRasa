@@ -8,17 +8,18 @@ const SUB_LANGKAH = ["Peta Triage", "Ukur Air & Tabat", "Kewenangan & Tenggat", 
 /** `aktif` = indeks 0–4 (Telusuri … Tuntaskan), kini interaktif sebagai navigasi alur T·A·B·A·T. */
 export function StepperTABAT({ aktif, blockId, className }: { aktif: 0 | 1 | 2 | 3 | 4; blockId?: number; className?: string }) {
   return (
-    <nav aria-label="Langkah alur kerja TABAT" className={cn("overflow-x-auto", className)}>
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] font-medium">
+    <nav aria-label="Langkah alur kerja TABAT" className={cn("-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0", className)}>
+      {/* Satu baris di HP (geser horizontal), bukan dua baris yang memakan tinggi layar. */}
+      <ol className="flex w-max items-center gap-x-2 text-[13px] font-medium sm:w-auto sm:flex-wrap sm:gap-y-1.5">
         {LANGKAH_TABAT.map((l, i) => {
           const href = i === 1 && blockId ? `/blok/${blockId}` : RUTE_LANGKAH[i];
           return (
-            <li key={l} aria-current={i === aktif ? "step" : undefined} className="flex items-center gap-2">
+            <li key={l} aria-current={i === aktif ? "step" : undefined} className="flex shrink-0 items-center gap-2">
               <Link
                 href={href}
                 title={`${i + 1}. ${l} — ${SUB_LANGKAH[i]}`}
                 className={cn(
-                  "flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-ink",
+                  "tekan flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 focus-visible:outline-2 focus-visible:outline-ink",
                   i === aktif
                     ? "bg-ink text-white shadow-xs"
                     : i < aktif

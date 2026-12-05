@@ -156,10 +156,10 @@ export function Tour() {
           type="button"
           aria-label="Mulai tur cerita TABAT"
           onClick={() => pergi(0)}
-          className="fixed bottom-20 right-4 z-30 flex h-11 items-center gap-1.5 rounded-full border border-line-2 bg-panel px-3 text-[14px] font-medium text-ink-2 shadow-sm hover:bg-panel-2 md:bottom-6 md:left-6 md:right-auto"
+          className="kaca fixed bottom-[92px] right-4 z-30 flex h-11 min-w-11 justify-center items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-ink-2 backdrop-blur-md hover:bg-panel md:bottom-6 md:left-6 md:right-auto"
         >
           <HelpCircle size={18} aria-hidden />
-          Tur cerita
+          <span className="hidden md:inline">Tur cerita</span>
         </button>
       )}
       {L && idx !== null && (

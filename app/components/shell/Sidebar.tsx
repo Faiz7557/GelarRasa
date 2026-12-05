@@ -9,6 +9,8 @@ import { GRUP_MENU, MENU_LAPANGAN, SHELL } from "@/lib/copy";
 import LiquidGlassExpandableSidebar, { type GlassNavGroup } from "@/components/ui/liquid-glass-expandable-sidebar";
 
 const IKON: Record<string, LucideIcon> = { CalendarClock, Columns2, Map, ListTodo, History, ShieldCheck };
+/** Label pendek bar bawah HP: 6 item di 375 px tidak muat label penuh (terpotong). */
+const PENDEK: Record<string, string> = { kesiapan: "Kesiapan", peta: "Peta", banding: "Banding", tugas: "Tugas", bukti: "Bukti", lapangan: "Lapangan" };
 
 /** Token TABAT untuk kaca sidebar; inset = navbar 69 (12 jarak + 57) + jarak atas 12 + bawah 16. */
 const KACA = {
@@ -75,12 +77,12 @@ export function Sidebar({ terlambat }: { terlambat?: number }) {
               href={it.href}
               aria-current={on ? "page" : undefined}
               data-tour={it.kunci === "tugas" || it.kunci === "bukti" ? it.kunci : undefined}
-              className={cn("flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium leading-[14px]", on ? "text-ink" : "text-ink-3")}
+              className={cn("flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10.5px] font-medium leading-[14px] tracking-[-0.01em]", on ? "text-ink" : "text-ink-3")}
             >
               <span className={cn("rounded-full px-3 py-0.5", on && "bg-sorot text-ink")}>
                 <Ikon size={20} strokeWidth={1.75} aria-hidden />
               </span>
-              <span className="max-w-full truncate">{it.label}</span>
+              <span className="max-w-full truncate">{PENDEK[it.kunci] ?? it.label}</span>
             </Link>
           );
         })}

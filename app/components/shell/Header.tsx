@@ -9,7 +9,6 @@ import { AKSI, SHELL } from "@/lib/copy";
 import { PERSONA_LIST, type Persona, type PersonaId } from "@/lib/people";
 import { Wordmark } from "./Wordmark";
 import { FieldSimulatorDrawer } from "./FieldSimulatorDrawer";
-import { CountdownBadge } from "@/components/ui/CountdownBadge";
 import { Button } from "@/components/ui/Button";
 
 function Avatar({ p, className }: { p: Persona; className?: string }) {
@@ -64,9 +63,6 @@ export function Header({ persona }: { persona: Persona }) {
       <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] bg-panel/65 shadow-[inset_0_0_0_0.75px_rgb(255_255_255/0.55),inset_0_1px_1px_rgb(255_255_255/0.85),0_12px_24px_-15px_rgb(44_35_24/0.5)] backdrop-blur-xl backdrop-saturate-150" />
       <div className="relative flex min-h-[57px] items-center gap-3 px-4 py-2 md:px-5">
         <Wordmark />
-        <div className="hidden sm:block">
-          <CountdownBadge />
-        </div>
         <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
@@ -92,7 +88,7 @@ export function Header({ persona }: { persona: Persona }) {
               </span>
               <ChevronDown size={16} strokeWidth={1.75} aria-hidden className="text-ink-3" />
             </summary>
-            <ul className="absolute right-0 z-10 mt-2 [&_:focus-visible]:outline-ink w-[min(86vw,288px)] rounded-card border border-line bg-panel p-1 shadow-[0_8px_24px_rgb(0_0_0/0.08)]">
+            <ul className="anim-muncul origin-top-right absolute right-0 z-10 mt-2 [&_:focus-visible]:outline-ink w-[min(86vw,288px)] rounded-card border border-line bg-panel p-1 shadow-[0_8px_24px_rgb(0_0_0/0.08)]">
               {PERSONA_LIST.map((p) => (
                 <li key={p.id}>
                   <button

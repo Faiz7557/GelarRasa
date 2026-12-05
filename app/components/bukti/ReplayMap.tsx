@@ -34,12 +34,10 @@ export default function ReplayMap({ blok, langkah, view3d = true, kurangGerak = 
       style: buildStyle("blok"),
       bounds: [[113.8, -4.1], [117.2, -1.9]],
       attributionControl: { customAttribution: "MODIS MCD64A1 · BIG · GADM 4.1" },
-      dragRotate: false,
       maxPitch: 60,
     });
     mapRef.current = map;
-    map.touchZoomRotate.disableRotation();
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
     map.getCanvas().setAttribute("aria-label", "Peta jendela studi: blok berjejak 2015–2022, blok prioritas, dan jejak 2023");
     map.on("load", () => {
       // Tumpukan memakai tapak blok yang dikecilkan (pilar) agar kolom bersebelahan tidak menyatu.
@@ -142,7 +140,7 @@ export default function ReplayMap({ blok, langkah, view3d = true, kurangGerak = 
   return (
     <div className="absolute inset-0">
       <div ref={boxRef} className="h-full w-full" />
-      <IndonesiaInset className="pointer-events-none absolute bottom-3 left-3 h-[70px] w-[180px]" />
+      <IndonesiaInset className="kaca pointer-events-none absolute bottom-7 left-3 h-[70px] w-[180px] rounded-control p-1 backdrop-blur-md" />
     </div>
   );
 }

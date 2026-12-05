@@ -33,15 +33,16 @@ export function HeroKabupaten({ stats, kab, elnino }: { stats: KabStat[]; kab: s
           </Link>
         </p>
       )}
-      <div className="relative h-[300px] overflow-hidden rounded-card border border-line lg:h-[380px]">
-        <KabupatenMap kabStats={stats} onKabClick={pilih} height="100%" view3d={false} />
-        <Link
-          href="/peta?nasional=1"
-          className="absolute right-12 top-3 z-20 inline-flex min-h-9 items-center gap-1.5 rounded-control border border-line-2 bg-panel/95 px-3 py-1.5 text-[12px] font-medium text-ink shadow-xs hover:bg-panel-2"
-        >
+      {/* Tautan klaster di luar peta: di dalam peta ia menimpa tombol peta di layar sempit. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[13px] font-medium text-ink-2">Kesiapan per kabupaten · klik untuk menyaring</h3>
+        <Link href="/peta?nasional=1" className="kaca inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-panel">
           <Globe2 size={14} aria-hidden />
           Klaster 33 Provinsi
         </Link>
+      </div>
+      <div className="relative h-[300px] overflow-hidden rounded-card lg:h-[380px]">
+        <KabupatenMap kabStats={stats} onKabClick={pilih} height="100%" view3d={false} />
       </div>
       <div>
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">

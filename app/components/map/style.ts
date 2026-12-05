@@ -2,7 +2,9 @@ import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 
 // Hex sama dengan token docs/07 §4.2 (MapLibre tidak membaca CSS var).
 export const C = {
-  laut: "#dce3e1",
+  /* tembus pandang: latar gradien kaca terlihat di bawah laut */
+  laut: "rgba(214,224,226,0.55)",
+  sorot: "#d4943a",
   daratan: "#e2d6bf",
   provTetangga: "#efe6d6",
   provTetanggaGaris: "#cdbfa8",
@@ -98,6 +100,8 @@ export function buildStyle(mode: "blok" | "kabupaten"): StyleSpecification {
       },
       { id: "prov-tetangga", type: "fill", source: "provinsi", filter: ["==", ["get", "fokus"], 0], paint: { "fill-color": C.provTetangga } },
       { id: "prov-tetangga-garis", type: "line", source: "provinsi", filter: ["==", ["get", "fokus"], 0], paint: { "line-color": C.provTetanggaGaris, "line-width": 1 } },
+      // Glow Caramel lembut di tepi provinsi fokus (di bawah isi agar hanya sisi luar yang menyala).
+      { id: "prov-fokus-glow", type: "line", source: "provinsi", filter: ["==", ["get", "fokus"], 1], paint: { "line-color": C.sorot, "line-width": 10, "line-blur": 8, "line-opacity": 0.45 } },
       { id: "prov-fokus", type: "fill", source: "provinsi", filter: ["==", ["get", "fokus"], 1], paint: { "fill-color": C.provFokus } },
       { id: "prov-fokus-garis", type: "line", source: "provinsi", filter: ["==", ["get", "fokus"], 1], paint: { "line-color": C.provFokusGaris, "line-width": 1.5 } },
       { id: "luar-jendela", type: "fill", source: "mask", paint: { "fill-color": "rgba(44,35,24,0.09)" } },
@@ -110,14 +114,14 @@ export function buildStyle(mode: "blok" | "kabupaten"): StyleSpecification {
           "fill-color": kab
             ? ["case", ["==", ["to-number", state("kelas"), -1], -1], "rgba(0,0,0,0)", ["step", ["to-number", state("kelas"), 0], KELAS_PCT[0], 1, KELAS_PCT[1], 2, KELAS_PCT[2], 3, KELAS_PCT[3], 4, KELAS_PCT[4]]]
             : "rgba(0,0,0,0)",
-          "fill-opacity": kab ? 0.85 : 1,
+          "fill-opacity": kab ? ["case", aktif("hover"), 1, 0.82] : 1,
         },
       },
       {
         id: "kab-garis",
         type: "line",
         source: "kabupaten",
-        paint: { "line-color": kab ? C.provFokusGaris : C.kabGaris, "line-width": ["case", aktif("hover"), 2, 0.8] },
+        paint: { "line-color": ["case", aktif("hover"), C.ink, kab ? C.provFokusGaris : C.kabGaris], "line-width": ["case", aktif("hover"), 2.2, 0.8] },
       },
       {
         id: "blok-isi",
@@ -125,7 +129,7 @@ export function buildStyle(mode: "blok" | "kabupaten"): StyleSpecification {
         source: "blocks",
         paint: {
           "fill-color": ["match", ["to-number", state("tipe"), 0], 1, C.tipe1, 2, C.tipe2, 3, C.tipe3, "rgba(0,0,0,0)"],
-          "fill-opacity": ["case", aktif("visible"), kab ? 0.35 : 0.9, 0],
+          "fill-opacity": ["case", ["!", aktif("visible")], 0, aktif("hover"), 1, kab ? 0.35 : 0.88],
         },
       },
       {
@@ -135,6 +139,9 @@ export function buildStyle(mode: "blok" | "kabupaten"): StyleSpecification {
         paint: { "line-color": C.hotspot, "line-width": ["case", ["all", aktif("visible"), aktif("hotspot")], kab ? 0.5 : 1.2, 0] },
       },
       { id: "jendela", type: "line", source: "jendela", paint: { "line-color": C.ink, "line-width": 1.2, "line-dasharray": [3, 2] } },
+      { id: "blok-hover", type: "line", source: "blocks", paint: { "line-color": C.ink, "line-width": ["case", ["all", aktif("visible"), aktif("hover")], 1.6, 0] } },
+      // Halo Caramel di bawah garis sorot: blok terpilih mudah ditemukan di semua zoom.
+      { id: "blok-sorot-halo", type: "line", source: "blocks", paint: { "line-color": C.sorot, "line-width": ["case", aktif("selected"), 9, 0], "line-blur": 5, "line-opacity": 0.85 } },
       { id: "blok-sorot", type: "line", source: "blocks", paint: { "line-color": C.ink, "line-width": ["case", aktif("selected"), 2.5, 0] } },
       // Hero 3D (3D-4): kabupaten diekstrusi; tinggi = properti `belum` x M_PER_BELUM. Tersembunyi sampai view3d.
       ...(kab
@@ -166,7 +173,7 @@ export function buildStyle(mode: "blok" | "kabupaten"): StyleSpecification {
               filter: [">", ["get", "t"], 0] as ExpressionSpecification,
               layout: { visibility: "none" as const },
               paint: {
-                "fill-extrusion-color": ["case", aktif("selected"), C.ink, aktif("hotspot"), tipeWarna(gelap(C.tipe1), gelap(C.tipe2), gelap(C.tipe3)), tipeWarna(C.tipe1, C.tipe2, C.tipe3)] as ExpressionSpecification,
+                "fill-extrusion-color": ["case", aktif("selected"), C.ink, aktif("hover"), C.sorot, aktif("hotspot"), tipeWarna(gelap(C.tipe1), gelap(C.tipe2), gelap(C.tipe3)), tipeWarna(C.tipe1, C.tipe2, C.tipe3)] as ExpressionSpecification,
                 "fill-extrusion-height": ["*", ["get", "t"], M_PER_TAHUN] as ExpressionSpecification,
                 "fill-extrusion-base": 0,
                 "fill-extrusion-opacity": 1,

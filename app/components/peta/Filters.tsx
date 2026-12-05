@@ -19,7 +19,7 @@ function Chip({ aktif, onClick, children }: { aktif: boolean; onClick: () => voi
       aria-pressed={aktif}
       onClick={onClick}
       className={cn(
-        "h-8 rounded-full border px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ink",
+        "tekan h-8 rounded-full border px-3 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-ink",
         aktif ? "border-ink bg-ink text-white" : "border-line-2 bg-panel text-ink-2 hover:bg-panel-2",
       )}
     >
